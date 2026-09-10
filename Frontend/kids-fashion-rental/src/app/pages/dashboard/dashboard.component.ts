@@ -133,31 +133,34 @@ export class DashboardComponent implements OnInit {
       next: r => {
         this.loading = false;
         if (!r.success || !r.data) return;
-        const data = asRecord(r.data);
-        const c = asRecord(data['counts'] ?? data['Counts']);
+
+        const payload = asRecord(r.data);
+        const data = asRecord(payload['counts'] ?? payload['Counts'] ?? payload['summary'] ?? payload['Summary'] ?? payload);
+        const c = asRecord(data['counts'] ?? data['Counts'] ?? data);
+
         this.counts = {
           totalCompanies: Number(c['totalCompanies'] ?? c['TotalCompanies'] ?? 0),
           totalBranches: Number(c['totalBranches'] ?? c['TotalBranches'] ?? 0),
           totalUsers: Number(c['totalUsers'] ?? c['TotalUsers'] ?? 0),
-          totalBookings: Number(c['totalBookings'] ?? c['TotalBookings'] ?? 0),
-          todayDeliveries: Number(c['todayDeliveries'] ?? c['TodayDeliveries'] ?? 0),
-          todayReturns: Number(c['todayReturns'] ?? c['TodayReturns'] ?? 0),
-          pendingPayments: Number(c['pendingPayments'] ?? c['PendingPayments'] ?? 0),
-          pendingDeposit: Number(c['pendingDeposit'] ?? c['PendingDeposit'] ?? 0),
-          refundDepositAmount: Number(c['refundDepositAmount'] ?? c['RefundDepositAmount'] ?? 0),
-          availableProducts: Number(c['availableProducts'] ?? c['AvailableProducts'] ?? 0),
-          totalIncome: Number(c['totalIncome'] ?? c['TotalIncome'] ?? 0),
-          totalExpenses: Number(c['totalExpenses'] ?? c['TotalExpenses'] ?? 0),
-          netProfit: Number(c['netProfit'] ?? c['NetProfit'] ?? 0)
+          totalBookings: Number(c['totalBookings'] ?? c['TotalBookings'] ?? payload['totalBookings'] ?? payload['TotalBookings'] ?? 0),
+          todayDeliveries: Number(c['todayDeliveries'] ?? c['TodayDeliveries'] ?? payload['todayDeliveries'] ?? payload['TodayDeliveries'] ?? 0),
+          todayReturns: Number(c['todayReturns'] ?? c['TodayReturns'] ?? payload['todayReturns'] ?? payload['TodayReturns'] ?? 0),
+          pendingPayments: Number(c['pendingPayments'] ?? c['PendingPayments'] ?? payload['pendingPayments'] ?? payload['PendingPayments'] ?? 0),
+          pendingDeposit: Number(c['pendingDeposit'] ?? c['PendingDeposit'] ?? payload['pendingDeposit'] ?? payload['PendingDeposit'] ?? 0),
+          refundDepositAmount: Number(c['refundDepositAmount'] ?? c['RefundDepositAmount'] ?? payload['refundDepositAmount'] ?? payload['RefundDepositAmount'] ?? 0),
+          availableProducts: Number(c['availableProducts'] ?? c['AvailableProducts'] ?? payload['availableProducts'] ?? payload['AvailableProducts'] ?? 0),
+          totalIncome: Number(c['totalIncome'] ?? c['TotalIncome'] ?? payload['totalIncome'] ?? payload['TotalIncome'] ?? 0),
+          totalExpenses: Number(c['totalExpenses'] ?? c['TotalExpenses'] ?? payload['totalExpenses'] ?? payload['TotalExpenses'] ?? 0),
+          netProfit: Number(c['netProfit'] ?? c['NetProfit'] ?? payload['netProfit'] ?? payload['NetProfit'] ?? 0)
         };
 
-        const income = asArray<unknown>(data['monthlyIncome'] ?? data['MonthlyIncome']);
+        const income = asArray<unknown>(payload['monthlyIncome'] ?? payload['MonthlyIncome'] ?? data['monthlyIncome'] ?? data['MonthlyIncome']);
         this.incomeChart.data.labels = income.map(x => this.formatMonth(x));
         this.incomeChart.data.datasets[0].data = income.map(x =>
           Number(pickField(normalizeRow(x), 'income', 'Income') ?? 0)
         );
 
-        const status = asArray<unknown>(data['bookingStatus'] ?? data['BookingStatus']);
+        const status = asArray<unknown>(payload['bookingStatus'] ?? payload['BookingStatus'] ?? data['bookingStatus'] ?? data['BookingStatus']);
         this.statusChart.data.labels = status.map(x =>
           String(pickField(normalizeRow(x), 'statusName', 'StatusName') ?? '')
         );
@@ -169,7 +172,7 @@ export class DashboardComponent implements OnInit {
         );
         this.statusTotal = (this.statusChart.data.datasets[0].data as number[]).reduce((a, b) => a + b, 0);
 
-        this.topProducts = asArray<unknown>(data['topProducts'] ?? data['TopProducts']).map(x => {
+        this.topProducts = asArray<unknown>(payload['topProducts'] ?? payload['TopProducts'] ?? data['topProducts'] ?? data['TopProducts']).map(x => {
           const row = normalizeRow(x);
           return {
             productName: String(pickField(row, 'productName', 'ProductName') ?? ''),
@@ -177,8 +180,8 @@ export class DashboardComponent implements OnInit {
           };
         });
 
-        this.todayDeliveries = asArray(data['todayDeliveries'] ?? data['TodayDeliveries']).map(normalizeRow);
-        this.todayReturns = asArray(data['todayReturns'] ?? data['TodayReturns']).map(normalizeRow);
+        this.todayDeliveries = asArray(payload['todayDeliveries'] ?? payload['TodayDeliveries'] ?? data['todayDeliveries'] ?? data['TodayDeliveries']).map(normalizeRow);
+        this.todayReturns = asArray(payload['todayReturns'] ?? payload['TodayReturns'] ?? data['todayReturns'] ?? data['TodayReturns']).map(normalizeRow);
       },
       error: () => (this.loading = false)
     });
