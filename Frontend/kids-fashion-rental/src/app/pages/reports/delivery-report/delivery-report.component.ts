@@ -54,12 +54,25 @@ export class DeliveryReportComponent implements OnInit {
 
   ngOnInit() { this.load(); }
 
+  setToday() {
+    const today = new Date().toISOString().substring(0, 10);
+    this.fromDate = today;
+    this.toDate = today;
+    this.load();
+  }
+
+  clearDates() {
+    this.fromDate = '';
+    this.toDate = '';
+    this.load();
+  }
+
   load() {
     this.loading = true;
     this.api.get<unknown>('/report/today-delivery', {
       companyId: this.auth.currentUser()?.companyID,
-      fromDate: this.fromDate,
-      toDate: this.toDate
+      fromDate: this.fromDate || undefined,
+      toDate: this.toDate || undefined
     }).subscribe({
       next: r => {
         this.loading = false;

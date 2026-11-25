@@ -11,10 +11,10 @@
 }
 
 <div class="ui-card filters">
-  <div class="date-group" style="min-width: 140px;">
+  <div class="date-group" style="min-width: 165px;">
     <app-custom-datepicker label="From:" [(ngModel)]="fromDate" (dateChange)="load()"></app-custom-datepicker>
   </div>
-  <div class="date-group" style="min-width: 140px;">
+  <div class="date-group" style="min-width: 165px;">
     <app-custom-datepicker label="To:" [(ngModel)]="toDate" (dateChange)="load()"></app-custom-datepicker>
   </div>
   <input [(ngModel)]="search" placeholder="Search booking no or customer..." (keyup.enter)="load()" />
@@ -110,6 +110,9 @@
                 <i class="bi bi-arrow-return-left"></i>
               </button>
             }
+            <a [routerLink]="['/booking/edit', b.bookingID]" class="btn-icon-action edit" title="Edit Booking">
+              <i class="bi bi-pencil-square"></i>
+            </a>
             <a [routerLink]="['/invoice', b.bookingID]" class="btn-icon-action" title="Invoice"><i class="bi bi-receipt"></i></a>
             <button type="button" class="btn-icon-action danger" (click)="delete(b)" [disabled]="loading" title="Delete">
               <i class="bi bi-trash"></i>
@@ -179,6 +182,7 @@
         @if (canReturn(b)) {
           <button type="button" class="btn-flow return" (click)="openReturn(b)"><i class="bi bi-arrow-return-left"></i> Return</button>
         }
+        <a [routerLink]="['/booking/edit', b.bookingID]" class="btn-outline btn-sm"><i class="bi bi-pencil-square"></i> Edit</a>
         <a [routerLink]="['/invoice', b.bookingID]" class="btn-outline btn-sm">Invoice</a>
       </div>
     </div>

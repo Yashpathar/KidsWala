@@ -275,7 +275,7 @@
                   <td><strong class="code-link">{{ r['bookingNo'] }}</strong></td>
                   <td>{{ r['customerName'] }}</td>
                   <td>{{ r['productName'] }}</td>
-                  <td>{{ $any(r['deliveryDate']) | date:'dd/MM/yyyy' }}</td>
+                  <td>{{ $any(r['deliveryDate']) | date:'dd-MM-yyyy' }}</td>
                   <td>
                     <span class="status-badge" [class]="statusClass(asStr(r['deliveryStatus'] ?? r['paymentStatus']))">
                       {{ r['deliveryStatus'] || r['paymentStatus'] || 'Pending' }}

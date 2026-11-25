@@ -1,94 +1,410 @@
-@if (booking) {
-  <div class="invoice-actions no-print">
-    <button class="btn-primary" (click)="print()">Print Invoice</button>
-    <button class="btn-outline" (click)="sendWhatsApp()">Send WhatsApp</button>
+@if (loading) {
+  <div class="invoice-loading no-print">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p>Loading invoice details...</p>
+  </div>
+} @else if (booking) {
+  <!-- Top Navigation & Action Toolbar (Screen only) -->
+  <div class="invoice-toolbar no-print">
+    <div class="toolbar-left">
+      <a routerLink="/booking" class="btn-back">
+        <i class="bi bi-arrow-left"></i>
+        <span>Back to Bookings</span>
+      </a>
+      <div class="toolbar-info">
+        <h2 class="toolbar-title">Rental Booking Invoice</h2>
+        <span class="booking-badge">{{ booking.bookingNo }}</span>
+        <span class="status-badge" [attr.data-status]="booking.bookingStatus">
+          <i class="bi bi-dot"></i> {{ booking.bookingStatus || 'Booked' }}
+        </span>
+        <span class="payment-badge" [attr.data-payment]="booking.paymentStatus">
+          {{ booking.paymentStatus || 'Partial' }}
+        </span>
+      </div>
+    </div>
+    <div class="toolbar-right">
+      <button type="button" class="btn-tool btn-whatsapp" (click)="toggleWhatsApp()">
+        <i class="bi bi-whatsapp"></i>
+        <span>{{ showWhatsAppBox ? 'Hide WhatsApp' : 'WhatsApp Bill' }}</span>
+      </button>
+      <button type="button" class="btn-tool btn-print" (click)="print()">
+        <i class="bi bi-printer-fill"></i>
+        <span>Print Invoice</span>
+      </button>
+    </div>
   </div>
 
-  <div class="invoice glass-card" id="invoice">
-    <div class="invoice-header">
-      <div class="invoice-brand-block">
-        @if (company?.logoImage || company?.LogoImage || auth.currentUser()?.companyLogo) {
-          <img [src]="imageUrl(company?.logoImage || company?.LogoImage || auth.currentUser()?.companyLogo)" alt="Company Logo" class="invoice-company-logo" />
-        } @else {
-          <span class="invoice-icon">👑</span>
-        }
-        <div class="company-text">
-          <h1>{{ company?.companyName || auth.currentUser()?.companyName || 'RentRiwaaz Fashion Rental' }}</h1>
-          <p>
-            {{ company?.address || 'Ahmedabad, Gujarat' }}
-            @if (company?.mobileNo) { <span> · Ph: {{ company.mobileNo }}</span> }
-            @if (company?.gstNo) { <span> · GST: {{ company.gstNo }}</span> }
-          </p>
+  <!-- WhatsApp Quick Sharing Drawer (Screen only) -->
+  @if (showWhatsAppBox) {
+    <div class="whatsapp-drawer no-print">
+      <div class="whatsapp-header">
+        <div class="wa-title">
+          <i class="bi bi-whatsapp text-success"></i>
+          <strong>Send Bill to Customer via WhatsApp</strong>
+        </div>
+        <button type="button" class="btn-close-wa" (click)="toggleWhatsApp()">&times;</button>
+      </div>
+      <div class="whatsapp-body">
+        <div class="wa-field-row">
+          <label>Customer Mobile No:</label>
+          <div class="input-phone-wrap">
+            <span class="prefix">+91</span>
+            <input type="text" [(ngModel)]="whatsappPhone" placeholder="10 digit mobile" />
+          </div>
+        </div>
+        <div class="wa-field-row">
+          <label>WhatsApp Message Preview:</label>
+          <textarea [(ngModel)]="whatsappMsg" rows="6"></textarea>
+        </div>
+        <div class="wa-actions">
+          <button type="button" class="btn-copy" (click)="copyWhatsAppText()">
+            <i class="bi" [ngClass]="copied ? 'bi-check2 text-success' : 'bi-clipboard'"></i>
+            <span>{{ copied ? 'Copied to Clipboard!' : 'Copy Text' }}</span>
+          </button>
+          <button type="button" class="btn-send-wa" (click)="sendWhatsApp()">
+            <i class="bi bi-whatsapp"></i>
+            <span>Send on WhatsApp</span>
+          </button>
         </div>
       </div>
-      <div class="invoice-meta">
-        <h2>INVOICE</h2>
-        <p><strong>{{ booking.bookingNo }}</strong></p>
-        <p>Date: {{ booking.bookingDate | date:'dd-MM-yyyy' }}</p>
-      </div>
     </div>
+  }
 
-    <div class="invoice-grid">
-      <div>
-        <h4>Customer</h4>
-        <p>{{ booking.customerName }}</p>
-        <p>{{ booking.contactNo1 }}</p>
-        <p>{{ booking.address }}, {{ booking.city }}</p>
+  <!-- Main Printable Invoice Paper Container -->
+  <div class="invoice-sheet" id="invoice">
+    <!-- Top Accent Stripe -->
+    <div class="sheet-accent-bar"></div>
+
+    <!-- 1. Header (Brand, Logo, Invoice Meta) -->
+    <header class="invoice-header">
+      <div class="brand-section">
+        <div class="logo-box">
+          @if (company?.logoImage || company?.LogoImage || auth.currentUser()?.companyLogo) {
+            <img [src]="imageUrl(company?.logoImage || company?.LogoImage || auth.currentUser()?.companyLogo)" alt="Brand Logo" class="brand-logo" />
+          } @else {
+            <div class="logo-fallback">👑</div>
+          }
+        </div>
+        <div class="brand-info">
+          <h1 class="brand-name">{{ company?.companyName || auth.currentUser()?.companyName || 'Kids Wala' }}</h1>
+          <p class="brand-tagline">Premium Children's Traditional & Designer Fashion Rental</p>
+          <div class="brand-contacts">
+            <span><i class="bi bi-geo-alt-fill"></i> {{ company?.address || 'Ahmedabad, Gujarat' }}</span>
+            @if (company?.mobileNo) {
+              <span><i class="bi bi-telephone-fill"></i> {{ company.mobileNo }}</span>
+            }
+            @if (company?.email) {
+              <span><i class="bi bi-envelope-fill"></i> {{ company.email }}</span>
+            }
+            @if (company?.gstNo) {
+              <span class="gst-tag"><strong>GSTIN:</strong> {{ company.gstNo }}</span>
+            }
+          </div>
+        </div>
       </div>
-      <div>
-        <h4>Rental Details</h4>
-        <p>Rental Days: <strong>{{ booking.rentDays }}</strong></p>
-        <p>Delivery: {{ booking.deliveryDate | date:'dd-MM-yyyy' }}</p>
-        <p>Return Due: {{ booking.returnDate | date:'dd-MM-yyyy' }}</p>
-        @if (booking.actualReturnDate) {
-          <p>Actual Return: {{ booking.actualReturnDate | date:'dd-MM-yyyy' }}</p>
+
+      <div class="invoice-meta-section">
+        <div class="invoice-type-tag">RENTAL INVOICE</div>
+        <div class="invoice-number-box">
+          <span class="num-label">INVOICE NO.</span>
+          <span class="num-val">{{ booking.bookingNo }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="m-label">Booking Date:</span>
+          <span class="m-val">{{ booking.bookingDate | date:'dd-MM-yyyy' }}</span>
+        </div>
+        <div class="meta-row">
+          <span class="m-label">Status:</span>
+          <span class="m-val status-text">{{ booking.bookingStatus || 'Booked' }}</span>
+        </div>
+        @if (booking.createdByName) {
+          <div class="meta-row">
+            <span class="m-label">Handled By:</span>
+            <span class="m-val">{{ booking.createdByName }}</span>
+          </div>
         }
       </div>
-    </div>
+    </header>
 
-    <table class="data-table">
-      <thead>
-        <tr><th>Product</th><th>Code</th><th>Size</th><th>Rent</th><th>Deposit</th><th>Final Rent</th></tr>
-      </thead>
-      <tbody>
-        @for (item of items; track item.bookingDetailID) {
+    <!-- 2. Customer & Rental Schedule 2-Column Info Grid -->
+    <section class="invoice-cards-grid">
+      <!-- Customer Info Card -->
+      <div class="info-card customer-card">
+        <div class="card-head">
+          <i class="bi bi-person-fill"></i>
+          <span>Billed To / Customer Details</span>
+        </div>
+        <div class="card-body">
+          <h3 class="customer-name">{{ booking.customerName }}</h3>
+          <div class="contact-line">
+            <i class="bi bi-telephone"></i>
+            <span class="fw-semibold">{{ booking.contactNo1 }}</span>
+            @if (booking.contactNo2 && booking.contactNo2 !== booking.contactNo1) {
+              <span class="text-muted">/ {{ booking.contactNo2 }}</span>
+            }
+          </div>
+          <div class="address-line">
+            <i class="bi bi-geo-alt"></i>
+            <span>{{ booking.address }}{{ booking.city ? ', ' + booking.city : '' }}</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rental Schedule Card -->
+      <div class="info-card schedule-card">
+        <div class="card-head">
+          <i class="bi bi-calendar-event-fill"></i>
+          <span>Rental Schedule & Period</span>
+        </div>
+        <div class="card-body schedule-grid">
+          <div class="schedule-col">
+            <span class="sch-label">Delivery Date</span>
+            <span class="sch-val">{{ booking.deliveryDate | date:'dd-MM-yyyy' }}</span>
+            <span class="session-chip morning">
+              <i class="bi bi-sun-fill"></i> {{ booking.deliverySession || 'Day Session' }}
+            </span>
+          </div>
+          <div class="schedule-sep">
+            <i class="bi bi-arrow-right"></i>
+            <span class="duration-badge">{{ booking.rentDays }} Days</span>
+          </div>
+          <div class="schedule-col">
+            <span class="sch-label">Return Due Date</span>
+            <span class="sch-val">{{ booking.returnDate | date:'dd-MM-yyyy' }}</span>
+            <span class="session-chip evening">
+              <i class="bi bi-moon-stars-fill"></i> {{ booking.returnSession || 'Day Session' }}
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Items / Products Table -->
+    <section class="invoice-table-section">
+      <table class="invoice-table">
+        <thead>
           <tr>
-            <td>{{ item.productName }}</td>
-            <td>{{ item.productCode }}</td>
-            <td>{{ item.size }}</td>
-            <td>{{ item.rentAmount | currency:'INR' }}</td>
-            <td>{{ item.depositAmount | currency:'INR' }}</td>
-            <td>{{ item.finalRentAmount | currency:'INR' }}</td>
+            <th class="col-num">#</th>
+            <th class="col-item">Outfit / Product Details</th>
+            <th class="col-code">SKU Code</th>
+            <th class="col-spec">Size & Component Breakdown</th>
+            <th class="col-amt text-end">Rent</th>
+            <th class="col-amt text-end">Deposit</th>
+            <th class="col-amt text-end">Total</th>
           </tr>
+        </thead>
+        <tbody>
+          @for (item of items; track item.bookingDetailID || $index; let idx = $index) {
+            <tr>
+              <td class="col-num">{{ idx + 1 }}</td>
+              <td class="col-item">
+                <div class="product-title-wrap">
+                  <span class="product-name">{{ item.productName || item.ProductName }}</span>
+                  <div class="product-meta-row">
+                    @if (item.color || item.Color) {
+                      <span class="color-badge"><i class="bi bi-palette-fill"></i> {{ item.color || item.Color }}</span>
+                    }
+                    @if (isPair(item)) {
+                      <span class="pair-type-pill"><i class="bi bi-layers-fill"></i> Full Set Pair</span>
+                    }
+                  </div>
+                </div>
+              </td>
+              <td class="col-code">
+                <span class="code-badge">{{ item.productCode || item.ProductCode }}</span>
+              </td>
+              <td class="col-spec">
+                @if (isPair(item)) {
+                  <div class="pair-breakdown">
+                    <div class="piece-tag top-piece">
+                      <span class="piece-icon">🧥</span>
+                      <span class="piece-type">Blazer / Top:</span>
+                      <span class="piece-size">Size <strong>{{ getTopInfo(item).size }}</strong></span>
+                      @if (getTopInfo(item).code) {
+                        <span class="piece-code font-monospace">({{ getTopInfo(item).code }})</span>
+                      }
+                    </div>
+                    <div class="piece-tag btm-piece">
+                      <span class="piece-icon">👖</span>
+                      <span class="piece-type">Pant / Bottom:</span>
+                      <span class="piece-size">Size <strong>{{ getBottomInfo(item).size }}</strong></span>
+                      @if (getBottomInfo(item).code) {
+                        <span class="piece-code font-monospace">({{ getBottomInfo(item).code }})</span>
+                      }
+                    </div>
+                  </div>
+                } @else {
+                  <span class="standard-size-tag">Size: <strong>{{ item.size || item.Size || 'Standard' }}</strong></span>
+                }
+              </td>
+              <td class="col-amt text-end font-monospace">{{ (item.finalRentAmount || item.rentAmount) | currency:'INR' }}</td>
+              <td class="col-amt text-end font-monospace">{{ item.depositAmount | currency:'INR' }}</td>
+              <td class="col-amt text-end font-monospace fw-bold line-total-cell">
+                {{ ((item.finalRentAmount || item.rentAmount || 0) + (item.depositAmount || 0)) | currency:'INR' }}
+              </td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr class="table-total-row">
+            <td colspan="4" class="text-end total-label">
+              <span>Items Total:</span>
+            </td>
+            <td class="col-amt text-end font-monospace total-amt">{{ getTotalRent() | currency:'INR' }}</td>
+            <td class="col-amt text-end font-monospace total-amt">{{ getTotalDeposit() | currency:'INR' }}</td>
+            <td class="col-amt text-end font-monospace total-amt grand-val">{{ getTotalItemsAmount() | currency:'INR' }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </section>
+
+    <!-- 4. Financial Calculation & Rental Policy Grid -->
+    <section class="invoice-summary-grid">
+      <!-- Left: Rental Terms & Payment Proof -->
+      <div class="summary-left">
+        <div class="terms-card">
+          <div class="terms-head">
+            <i class="bi bi-shield-check"></i>
+            <span>Rental Policies & Important Conditions</span>
+          </div>
+          <ul class="terms-list">
+            <li><strong>Refundable Deposit:</strong> Security deposit is 100% refundable upon safe return of the outfits in good condition.</li>
+            <li><strong>Rental Duration:</strong> Standard period strictly applies. Late returns attract extra charges of ₹{{ booking.extraChargePerDay || 150 }}/day.</li>
+            <li><strong>Care & Cleaning:</strong> Professional dry-cleaning is included. Please do not wash, alter, or press outfits with high heat at home.</li>
+            <li><strong>Damages:</strong> Irreparable fabric tears, deep stains, burns, or missing accessories will be deducted from the security deposit.</li>
+          </ul>
+        </div>
+
+        @if (payments && payments.length > 0) {
+          <div class="payments-history-box">
+            <div class="pay-head"><i class="bi bi-receipt-cutoff"></i> Recorded Payments:</div>
+            <div class="pay-items">
+              @for (p of payments; track p.paymentID || p.PaymentID) {
+                <div class="pay-row">
+                  <span class="pay-type">{{ p.paymentType || p.PaymentType }}</span>
+                  <span class="pay-mode badge bg-light text-dark">{{ p.paymentMode || p.PaymentMode }}</span>
+                  <span class="pay-date text-muted">{{ (p.paymentDate || p.PaymentDate) | date:'dd-MM-yyyy' }}</span>
+                  <span class="pay-amount font-monospace text-success fw-bold">
+                    +{{ (p.paymentAmount || p.PaymentAmount) | currency:'INR' }}
+                  </span>
+                </div>
+              }
+            </div>
+          </div>
         }
-      </tbody>
-    </table>
+      </div>
 
-    <div class="invoice-totals">
-      <div><span>Total Rent</span><strong>{{ booking.totalRentAmount | currency:'INR' }}</strong></div>
-      <div><span>Deposit</span><strong>{{ booking.depositAmount | currency:'INR' }}</strong></div>
-      <div><span>Advance Paid (50%)</span><strong>{{ booking.advanceAmount | currency:'INR' }}</strong></div>
-      <div><span>Due at Delivery</span><strong>{{ booking.remainingAmount | currency:'INR' }}</strong></div>
-      @if (booking.extraDays > 0) {
-        <div class="extra"><span>Extra Days ({{ booking.extraDays }})</span><strong>{{ booking.extraChargeAmount | currency:'INR' }}</strong></div>
-        <div><span>Deposit Refund</span><strong>{{ booking.finalRefundAmount | currency:'INR' }}</strong></div>
-        <div><span>Final Profit</span><strong>{{ booking.finalProfitAmount | currency:'INR' }}</strong></div>
-      }
-      <div class="grand"><span>Grand Total</span><strong>{{ booking.totalAmount | currency:'INR' }}</strong></div>
-    </div>
+      <!-- Right: Detailed Totals Box -->
+      <div class="summary-right">
+        <div class="totals-card">
+          <div class="total-row">
+            <span class="t-label">Outfit Rental Amount</span>
+            <span class="t-val font-monospace">{{ (booking.totalRentAmount - (booking.extraChargeAmount || 0)) | currency:'INR' }}</span>
+          </div>
 
-    <div class="signature">
-      <p>Authorized Signature</p>
-      <div class="sign-line"></div>
-    </div>
+          @if (booking.extraDays > 0) {
+            <div class="total-row extra-row">
+              <span class="t-label">Extra Rental Days ({{ booking.extraDays }} {{ booking.extraDays === 1 ? 'day' : 'days' }} &#64; ₹{{ booking.extraChargePerDay }}/day)</span>
+              <span class="t-val font-monospace text-danger">+ {{ booking.extraChargeAmount | currency:'INR' }}</span>
+            </div>
+          }
+
+          @if (booking.discountAmount > 0) {
+            <div class="total-row discount-row">
+              <span class="t-label">Promotional Discount</span>
+              <span class="t-val font-monospace text-success">- {{ booking.discountAmount | currency:'INR' }}</span>
+            </div>
+          }
+
+          <div class="total-row subtotal-row">
+            <span class="t-label"><strong>Net Outfit Rent</strong></span>
+            <span class="t-val font-monospace fw-bold">{{ booking.totalRentAmount | currency:'INR' }}</span>
+          </div>
+
+          <div class="total-row deposit-row">
+            <span class="t-label">
+              <strong>Security Deposit</strong>
+              <small class="d-block text-muted">(100% Refundable on return)</small>
+            </span>
+            <span class="t-val font-monospace fw-bold">{{ booking.depositAmount | currency:'INR' }}</span>
+          </div>
+
+          <div class="total-row grand-total-row">
+            <span class="t-label">Total Booking Amount</span>
+            <span class="t-val font-monospace">{{ booking.totalAmount | currency:'INR' }}</span>
+          </div>
+
+          <div class="total-row advance-row">
+            <span class="t-label">Less: Advance Paid (50% Rent)</span>
+            <span class="t-val font-monospace text-success">- {{ booking.advanceAmount | currency:'INR' }}</span>
+          </div>
+
+          <!-- Prominent Balance Due Banner -->
+          <div class="balance-due-banner">
+            <div class="bal-label-wrap">
+              <span class="bal-title">Balance Due on Delivery</span>
+              <small class="bal-sub">(Remaining Rent ₹{{ (booking.totalRentAmount - booking.advanceAmount) | number:'1.2-2' }} + Deposit ₹{{ booking.depositAmount | number:'1.2-2' }})</small>
+            </div>
+            <div class="bal-amount font-monospace">
+              {{ booking.remainingAmount | currency:'INR' }}
+            </div>
+          </div>
+
+          <!-- Return Settlement block if returned -->
+          @if (isReturned()) {
+            <div class="return-settlement-box">
+              <div class="settle-title">Return Settlement Details:</div>
+              <div class="total-row">
+                <span>Deposit Refund Paid Back:</span>
+                <strong class="font-monospace text-success">{{ booking.finalRefundAmount | currency:'INR' }}</strong>
+              </div>
+              <div class="total-row">
+                <span>Final Realized Profit:</span>
+                <strong class="font-monospace text-primary">{{ booking.finalProfitAmount | currency:'INR' }}</strong>
+              </div>
+            </div>
+          } @else {
+            <div class="deposit-reminder-note">
+              <i class="bi bi-info-circle-fill"></i>
+              <span>The <strong>{{ booking.depositAmount | currency:'INR' }}</strong> security deposit collected at delivery will be handed back to you immediately upon returning the outfits safely.</span>
+            </div>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Signatures & Acceptance Row -->
+    <section class="invoice-signatures-row">
+      <div class="sign-block customer-sign">
+        <div class="sign-space"></div>
+        <div class="sign-line"></div>
+        <span class="sign-title">Customer Signature</span>
+        <span class="sign-sub">I accept the outfit in perfect condition and agree to rental terms.</span>
+      </div>
+
+      <div class="sign-block company-sign">
+        <div class="sign-space seal-wrap">
+          <span class="seal-placeholder">KIDS WALA VERIFIED</span>
+        </div>
+        <div class="sign-line"></div>
+        <span class="sign-title">Authorized Signatory</span>
+        <span class="sign-sub">For {{ company?.companyName || 'Kids Wala' }}</span>
+      </div>
+    </section>
+
+    <!-- 6. Footer Note -->
+    <footer class="invoice-footer">
+      <p class="thank-you-msg">
+        <i class="bi bi-stars"></i> Thank you for choosing {{ company?.companyName || 'Kids Wala' }}! Wear the royal elegance & cherish beautiful memories. <i class="bi bi-stars"></i>
+      </p>
+      <p class="computer-gen-msg">This is a system-generated rental invoice voucher. All transactions are securely logged.</p>
+    </footer>
   </div>
-
-  <div class="glass-card whatsapp-panel no-print">
-    <h4>Send WhatsApp Bill</h4>
-    <label>Phone</label>
-    <input [(ngModel)]="whatsappPhone" />
-    <label>Message</label>
-    <textarea [(ngModel)]="whatsappMsg" rows="8"></textarea>
-    <button class="btn-primary" (click)="sendWhatsApp()">Send on WhatsApp</button>
+} @else {
+  <div class="invoice-empty no-print">
+    <i class="bi bi-exclamation-triangle-fill text-warning"></i>
+    <h3>Booking Not Found</h3>
+    <p>The requested invoice could not be located or may have been deleted.</p>
+    <a routerLink="/booking" class="btn-primary">Return to Bookings</a>
   </div>
 }

@@ -7,6 +7,8 @@ namespace KidsFashionRental.API.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/[controller]")]
+[RequestSizeLimit(104_857_600)]
+[RequestFormLimits(MultipartBodyLengthLimit = 104_857_600)]
 public class UploadController : ControllerBase
 {
     private readonly IFileUploadService _uploadService;

@@ -1,5 +1,8 @@
 import { Injectable } from '@angular/core';
+import { from } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
 import { ApiService } from './api.service';
+import { compressImageFile } from '../utils/image.utils';
 
 /** Separate API per master — matches CategoryController, SizeController, etc. */
 @Injectable({ providedIn: 'root' })
@@ -41,7 +44,11 @@ export class ProductApiService {
   create(body: unknown) { return this.api.post<any>('/product', body); }
   update(body: unknown) { return this.api.put<any>('/product', body); }
   delete(id: number) { return this.api.delete<any>(`/product/${id}`); }
-  uploadImage(file: File) { return this.api.uploadFile<any>('/upload/image', file); }
+  uploadImage(file: File) {
+    return from(compressImageFile(file)).pipe(
+      switchMap(compressed => this.api.uploadFile<any>('/upload/image', compressed))
+    );
+  }
 }
 
 @Injectable({ providedIn: 'root' })

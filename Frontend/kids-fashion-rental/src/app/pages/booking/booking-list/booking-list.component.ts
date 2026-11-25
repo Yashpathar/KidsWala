@@ -55,8 +55,8 @@ export class BookingListComponent implements OnInit {
   bookings: BookingRow[] = [];
   search = '';
   status = '';
-  fromDate = new Date().toISOString().substring(0, 10);
-  toDate = new Date().toISOString().substring(0, 10);
+  fromDate = this.today();
+  toDate = this.today();
   loading = false;
   message = '';
   messageType: 'success' | 'error' = 'success';
@@ -297,7 +297,7 @@ export class BookingListComponent implements OnInit {
       returnDate: b.returnDate,
       rentDays: 1,
       totalRentAmount: b.totalRentAmount,
-      depositAmount: b.depositAmount,
+      depositAmount: b.depositAmount || Math.max(0, b.totalAmount - b.totalRentAmount),
       advanceAmount: b.advanceAmount + this.deliveryRentPart,
       remainingAmount: 0,
       totalAmount: b.totalAmount,
@@ -420,7 +420,11 @@ export class BookingListComponent implements OnInit {
   }
 
   private today() {
-    return new Date().toISOString().substring(0, 10);
+    const d = new Date();
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
   }
 
   private showMsg(text: string, type: 'success' | 'error') {

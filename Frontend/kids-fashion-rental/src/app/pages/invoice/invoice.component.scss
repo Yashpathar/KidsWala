@@ -1,46 +1,1245 @@
-.invoice-actions { display: flex; gap: 0.75rem; margin-bottom: 1rem; }
-.invoice { padding: 2rem; max-width: 900px; margin: 0 auto 2rem; }
-.invoice-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--primary); padding-bottom: 1rem; margin-bottom: 1.5rem;
-  h1 { margin: 0; color: var(--primary); font-size: 1.4rem; font-weight: 800; }
-  h2 { margin: 0; color: var(--text-muted); }
-  p { margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.88rem; }
+/* ==============================================================================
+   RENTAL INVOICE — PREMIUM BOUTIQUE DESIGN
+   ============================================================================== */
+
+:host {
+  display: block;
+  padding: 1.5rem 1rem 3rem;
+  background: var(--bg, #f8fafc);
+  min-height: calc(100vh - 70px);
 }
-.invoice-brand-block {
+
+/* ---------- 1. Top Action Toolbar (Screen Only) ---------- */
+.invoice-toolbar {
+  max-width: 960px;
+  margin: 0 auto 1.5rem;
   display: flex;
+  justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 1rem;
-}
-.invoice-company-logo {
-  max-width: 80px;
-  max-height: 80px;
-  object-fit: contain;
-  border-radius: 10px;
-  padding: 4px;
   background: #ffffff;
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-xs);
+  padding: 1rem 1.25rem;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 15px rgba(15, 23, 42, 0.04);
+
+  .toolbar-left {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+
+    .btn-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: #64748b;
+      font-size: 0.88rem;
+      font-weight: 600;
+      text-decoration: none;
+      padding: 0.45rem 0.85rem;
+      border-radius: 8px;
+      background: #f1f5f9;
+      transition: all 0.2s ease;
+
+      &:hover {
+        background: #e2e8f0;
+        color: #0f172a;
+      }
+    }
+
+    .toolbar-info {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+
+      .toolbar-title {
+        margin: 0;
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: #0f172a;
+      }
+
+      .booking-badge {
+        font-family: monospace;
+        font-weight: 700;
+        background: #fef3c7;
+        color: #92400e;
+        padding: 0.2rem 0.6rem;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        border: 1px solid #fde68a;
+      }
+
+      .status-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.2rem 0.65rem;
+        border-radius: 99px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        background: #e0f2fe;
+        color: #0369a1;
+
+        &[data-status="Booked"] { background: #e0e7ff; color: #3730a3; }
+        &[data-status="Delivered"] { background: #dcfce7; color: #15803d; }
+        &[data-status="Returned"] { background: #f1f5f9; color: #475569; }
+        &[data-status="Late Returned"] { background: #fee2e2; color: #b91c1c; }
+        &[data-status="Cancelled"] { background: #fee2e2; color: #991b1b; }
+      }
+
+      .payment-badge {
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 0.2rem 0.55rem;
+        border-radius: 6px;
+        background: #fef9c3;
+        color: #854d0e;
+        border: 1px solid #fef08a;
+
+        &[data-payment="Paid"] { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+        &[data-payment="Pending"] { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
+      }
+    }
+  }
+
+  .toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+
+    .btn-tool {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.55rem 1.15rem;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s ease;
+
+      &.btn-whatsapp {
+        background: #25d366;
+        color: #ffffff;
+        box-shadow: 0 4px 12px rgba(37, 211, 102, 0.28);
+
+        &:hover {
+          background: #20bd5a;
+          transform: translateY(-1px);
+        }
+      }
+
+      &.btn-print {
+        background: linear-gradient(135deg, #1e2640 0%, #2d3748 100%);
+        color: #ffffff;
+        box-shadow: 0 4px 12px rgba(30, 38, 64, 0.25);
+
+        &:hover {
+          background: #141a2c;
+          transform: translateY(-1px);
+        }
+      }
+    }
+  }
 }
-.invoice-icon {
-  font-size: 2.2rem;
+
+/* ---------- 2. WhatsApp Drawer (Screen Only) ---------- */
+.whatsapp-drawer {
+  max-width: 960px;
+  margin: 0 auto 1.5rem;
+  background: #ffffff;
+  border: 1px solid #86efac;
+  border-radius: 14px;
+  padding: 1.25rem 1.5rem;
+  box-shadow: 0 6px 20px rgba(34, 197, 94, 0.12);
+  animation: slideDown 0.25s ease-out;
+
+  .whatsapp-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #f1f5f9;
+
+    .wa-title {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 1rem;
+      color: #1e293b;
+    }
+
+    .btn-close-wa {
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      color: #94a3b8;
+      cursor: pointer;
+      line-height: 1;
+
+      &:hover { color: #0f172a; }
+    }
+  }
+
+  .whatsapp-body {
+    .wa-field-row {
+      margin-bottom: 0.85rem;
+
+      label {
+        display: block;
+        font-weight: 600;
+        font-size: 0.82rem;
+        color: #475569;
+        margin-bottom: 0.35rem;
+      }
+
+      .input-phone-wrap {
+        display: flex;
+        align-items: center;
+        max-width: 280px;
+
+        .prefix {
+          padding: 0.5rem 0.75rem;
+          background: #f1f5f9;
+          border: 1px solid #cbd5e1;
+          border-right: none;
+          border-radius: 8px 0 0 8px;
+          font-weight: 600;
+          color: #475569;
+          font-size: 0.88rem;
+        }
+
+        input {
+          flex: 1;
+          padding: 0.5rem 0.75rem;
+          border: 1px solid #cbd5e1;
+          border-radius: 0 8px 8px 0;
+          font-size: 0.9rem;
+          font-family: monospace;
+          font-weight: 600;
+
+          &:focus {
+            outline: none;
+            border-color: #25d366;
+          }
+        }
+      }
+
+      textarea {
+        width: 100%;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 0.65rem 0.85rem;
+        font-family: inherit;
+        font-size: 0.85rem;
+        line-height: 1.45;
+        resize: vertical;
+
+        &:focus {
+          outline: none;
+          border-color: #25d366;
+        }
+      }
+    }
+
+    .wa-actions {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 1rem;
+
+      button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s ease;
+      }
+
+      .btn-copy {
+        background: #f1f5f9;
+        color: #334155;
+        border: 1px solid #cbd5e1;
+        &:hover { background: #e2e8f0; }
+      }
+
+      .btn-send-wa {
+        background: #25d366;
+        color: #ffffff;
+        &:hover { background: #20bd5a; }
+      }
+    }
+  }
 }
-.invoice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;
-  h4 { margin: 0 0 0.5rem; color: var(--primary); }
-  p { margin: 0.2rem 0; }
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-.invoice-totals {
-  margin-top: 1.5rem;
-  max-width: 360px;
-  margin-left: auto;
-  div { display: flex; justify-content: space-between; padding: 0.35rem 0; }
-  .extra { color: #ef4444; }
-  .grand { border-top: 2px solid var(--primary); margin-top: 0.5rem; padding-top: 0.5rem; strong { color: var(--primary); font-size: 1.2rem; } }
+
+/* ---------- 3. The Physical Printable Sheet Container ---------- */
+.invoice-sheet {
+  max-width: 960px;
+  margin: 0 auto;
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 10px 40px -5px rgba(30, 38, 64, 0.08);
+  position: relative;
+  overflow: hidden;
+  padding: 2.5rem 3rem;
+  color: #1e293b;
 }
-.signature { margin-top: 3rem; text-align: right;
-  .sign-line { width: 200px; border-top: 1px solid #333; margin: 2rem 0 0 auto; }
+
+.sheet-accent-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: linear-gradient(90deg, #dc9750 0%, #e5a870 50%, #1e2640 100%);
 }
-.whatsapp-panel { max-width: 900px; margin: 0 auto; padding: 1.25rem;
-  label { display: block; font-weight: 600; margin: 0.5rem 0 0.25rem; }
-  input, textarea { width: 100%; border: 1px solid #ece8ff; border-radius: 10px; padding: 0.5rem; }
-  button { margin-top: 1rem; }
+
+/* ---------- 4. Invoice Header ---------- */
+.invoice-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 1.75rem;
+  border-bottom: 1.5px solid #f1f5f9;
+  margin-bottom: 1.75rem;
+  gap: 2rem;
+
+  .brand-section {
+    display: flex;
+    align-items: flex-start;
+    gap: 1.25rem;
+
+    .logo-box {
+      .brand-logo {
+        width: 75px;
+        height: 75px;
+        object-fit: contain;
+        border-radius: 12px;
+        padding: 5px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+      }
+
+      .logo-fallback {
+        width: 70px;
+        height: 70px;
+        background: #fef3c7;
+        color: #d97706;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2.2rem;
+      }
+    }
+
+    .brand-info {
+      .brand-name {
+        margin: 0 0 0.25rem;
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: #1e2640;
+        letter-spacing: -0.02em;
+      }
+
+      .brand-tagline {
+        margin: 0 0 0.5rem;
+        font-size: 0.85rem;
+        color: #64748b;
+        font-weight: 500;
+      }
+
+      .brand-contacts {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.65rem 1rem;
+        font-size: 0.82rem;
+        color: #475569;
+
+        i {
+          color: #dc9750;
+          font-size: 0.82rem;
+          margin-right: 0.2rem;
+        }
+
+        .gst-tag {
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+          padding: 0.15rem 0.5rem;
+          border-radius: 4px;
+          color: #334155;
+          font-family: monospace;
+        }
+      }
+    }
+  }
+
+  .invoice-meta-section {
+    text-align: right;
+    min-width: 220px;
+
+    .invoice-type-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: #dc9750;
+      background: #fef7ed;
+      border: 1px solid #fed7aa;
+      padding: 0.25rem 0.75rem;
+      border-radius: 5px;
+      margin-bottom: 0.5rem;
+      text-transform: uppercase;
+    }
+
+    .invoice-number-box {
+      margin-bottom: 0.5rem;
+
+      .num-label {
+        display: block;
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: #94a3b8;
+        letter-spacing: 0.05em;
+      }
+
+      .num-val {
+        font-size: 1.45rem;
+        font-weight: 800;
+        color: #1e2640;
+        font-family: 'Plus Jakarta Sans', monospace, sans-serif;
+      }
+    }
+
+    .meta-row {
+      font-size: 0.83rem;
+      margin-top: 0.2rem;
+      color: #475569;
+
+      .m-label {
+        color: #94a3b8;
+        margin-right: 0.4rem;
+      }
+
+      .m-val {
+        font-weight: 600;
+        color: #1e293b;
+      }
+
+      .status-text {
+        color: #2563eb;
+        font-weight: 700;
+      }
+    }
+  }
 }
-@media print { .no-print { display: none !important; } .invoice { box-shadow: none; } }
+
+/* ---------- 5. Customer & Schedule 2-Column Info Grid ---------- */
+.invoice-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+
+  .info-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1.25rem;
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #dc9750;
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px dashed #cbd5e1;
+
+      i { font-size: 0.9rem; }
+    }
+
+    .card-body {
+      font-size: 0.88rem;
+
+      .customer-name {
+        margin: 0 0 0.45rem;
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #0f172a;
+      }
+
+      .contact-line, .address-line {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 0.25rem;
+        color: #334155;
+
+        i {
+          color: #94a3b8;
+          font-size: 0.85rem;
+          width: 14px;
+        }
+      }
+    }
+
+    &.schedule-card {
+      background: #faf8f5;
+      border-color: #f3eae0;
+
+      .card-head {
+        color: #c6823f;
+        border-color: #ebdcd0;
+      }
+
+      .schedule-grid {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+
+        .schedule-col {
+          display: flex;
+          flex-direction: column;
+          gap: 0.2rem;
+
+          .sch-label {
+            font-size: 0.72rem;
+            color: #78716c;
+            text-transform: uppercase;
+            font-weight: 600;
+          }
+
+          .sch-val {
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: #1e293b;
+          }
+
+          .session-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            width: fit-content;
+            margin-top: 0.2rem;
+
+            &.morning {
+              background: #fef3c7;
+              color: #b45309;
+            }
+
+            &.evening {
+              background: #ede9fe;
+              color: #6d28d9;
+            }
+          }
+        }
+
+        .schedule-sep {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 0.25rem;
+          padding: 0 0.5rem;
+
+          i {
+            color: #dc9750;
+            font-size: 1.1rem;
+          }
+
+          .duration-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            background: #1e2640;
+            color: #ffffff;
+            padding: 0.2rem 0.55rem;
+            border-radius: 99px;
+            white-space: nowrap;
+          }
+        }
+      }
+    }
+  }
+}
+
+/* ==============================================================================
+   6. INVOICE ITEMS TABLE — STRUCTURED, CRISP & ROBUST DESIGN
+   ============================================================================== */
+.invoice-table-section {
+  margin-bottom: 2.25rem;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid #e2e8f0;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+  background: #ffffff;
+
+  .invoice-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+
+    thead {
+      background: #1e2640;
+      color: #ffffff;
+
+      th {
+        padding: 0.85rem 1rem;
+        font-weight: 700;
+        font-size: 0.76rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        border: none;
+        border-right: 1px solid rgba(255, 255, 255, 0.12);
+
+        &:last-child {
+          border-right: none;
+        }
+
+        &.col-num { width: 45px; text-align: center; }
+        &.col-item { width: 28%; text-align: left; }
+        &.col-code { width: 14%; text-align: center; }
+        &.col-spec { width: 30%; text-align: left; }
+        &.col-amt { width: 14%; }
+      }
+    }
+
+    tbody {
+      tr {
+        border-bottom: 1px solid #e2e8f0;
+        transition: background 0.15s ease;
+
+        &:last-child {
+          border-bottom: none;
+        }
+
+        &:nth-child(even) {
+          background: #fafbfc;
+        }
+
+        &:hover {
+          background: #f8fafc;
+        }
+
+        td {
+          padding: 1rem 1.1rem;
+          vertical-align: middle;
+          color: #1e293b;
+          border-right: 1px solid #f1f5f9;
+
+          &:last-child {
+            border-right: none;
+          }
+        }
+      }
+    }
+
+    tfoot {
+      background: #f8fafc;
+      border-top: 2px solid #e2e8f0;
+
+      tr.table-total-row {
+        td {
+          padding: 0.85rem 1.1rem;
+          font-weight: 700;
+          color: #1e293b;
+          border-right: 1px solid #e2e8f0;
+
+          &:last-child {
+            border-right: none;
+          }
+
+          &.total-label {
+            font-size: 0.84rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #475569;
+          }
+
+          &.total-amt {
+            font-size: 0.95rem;
+            color: #0f172a;
+          }
+
+          &.grand-val {
+            font-size: 1.05rem;
+            color: #dc9750;
+            font-weight: 800;
+          }
+        }
+      }
+    }
+
+    /* Column Specific Styles */
+    .col-num {
+      text-align: center;
+      color: #94a3b8;
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+
+    .col-item {
+      .product-title-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+
+        .product-name {
+          font-weight: 700;
+          color: #0f172a;
+          font-size: 0.96rem;
+          line-height: 1.35;
+        }
+
+        .product-meta-row {
+          display: flex;
+          align-items: center;
+          gap: 0.45rem;
+          flex-wrap: wrap;
+
+          .color-badge {
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #475569;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            padding: 0.12rem 0.5rem;
+            border-radius: 4px;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+
+            i { color: #dc9750; font-size: 0.72rem; }
+          }
+
+          .pair-type-pill {
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #92400e;
+            background: #fef3c7;
+            border: 1px solid #fde68a;
+            padding: 0.12rem 0.5rem;
+            border-radius: 4px;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+          }
+        }
+      }
+    }
+
+    .col-code {
+      text-align: center;
+
+      .code-badge {
+        font-family: monospace;
+        font-weight: 700;
+        font-size: 0.85rem;
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        padding: 0.25rem 0.65rem;
+        border-radius: 6px;
+        color: #1e2640;
+        display: inline-block;
+      }
+    }
+
+    .col-spec {
+      .pair-breakdown {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+
+        .piece-tag {
+          display: flex;
+          align-items: center;
+          gap: 0.45rem;
+          font-size: 0.82rem;
+          padding: 0.35rem 0.65rem;
+          border-radius: 6px;
+          line-height: 1.3;
+
+          .piece-icon { font-size: 0.9rem; }
+          .piece-type { font-weight: 700; }
+          .piece-size { color: #0f172a; strong { font-size: 0.88rem; } }
+          .piece-code { font-size: 0.76rem; }
+
+          &.top-piece {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            .piece-type { color: #166534; }
+            .piece-code { color: #15803d; }
+          }
+
+          &.btm-piece {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            .piece-type { color: #1e40af; }
+            .piece-code { color: #1d4ed8; }
+          }
+        }
+      }
+
+      .standard-size-tag {
+        display: inline-block;
+        font-size: 0.85rem;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        padding: 0.35rem 0.75rem;
+        border-radius: 6px;
+        color: #1e293b;
+      }
+    }
+
+    .col-amt {
+      font-size: 0.95rem;
+      white-space: nowrap;
+      color: #1e293b;
+
+      &.line-total-cell {
+        color: #0f172a;
+        font-size: 1rem;
+      }
+    }
+  }
+}
+
+/* ---------- 7. Summary & Calculation Grid ---------- */
+.invoice-summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin-bottom: 2.25rem;
+
+  .summary-left {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+
+    .terms-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 1.15rem 1.25rem;
+
+      .terms-head {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #475569;
+        margin-bottom: 0.65rem;
+
+        i { color: #dc9750; font-size: 0.88rem; }
+      }
+
+      .terms-list {
+        margin: 0;
+        padding-left: 1.1rem;
+        font-size: 0.78rem;
+        color: #64748b;
+        line-height: 1.5;
+
+        li {
+          margin-bottom: 0.35rem;
+          &:last-child { margin-bottom: 0; }
+          strong { color: #334155; }
+        }
+      }
+    }
+
+    .payments-history-box {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+
+      .pay-head {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #64748b;
+        margin-bottom: 0.5rem;
+        i { color: #16a34a; }
+      }
+
+      .pay-items {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+
+        .pay-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          font-size: 0.8rem;
+          padding: 0.25rem 0;
+          border-bottom: 1px dashed #f1f5f9;
+
+          &:last-child { border-bottom: none; }
+          .pay-type { font-weight: 600; color: #1e293b; }
+        }
+      }
+    }
+  }
+
+  .summary-right {
+    .totals-card {
+      background: #ffffff;
+      border: 1.5px solid #f1f5f9;
+      border-radius: 14px;
+      padding: 1.25rem 1.5rem;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.03);
+
+      .total-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.45rem 0;
+        font-size: 0.88rem;
+        color: #475569;
+
+        .t-val {
+          font-size: 0.95rem;
+          font-weight: 600;
+          color: #1e293b;
+        }
+
+        &.extra-row {
+          color: #dc2626;
+          .t-val { color: #dc2626; }
+        }
+
+        &.discount-row {
+          color: #16a34a;
+          .t-val { color: #16a34a; }
+        }
+
+        &.subtotal-row {
+          border-top: 1px dashed #e2e8f0;
+          padding-top: 0.65rem;
+          margin-top: 0.25rem;
+          font-size: 0.95rem;
+          .t-val { color: #0f172a; font-size: 1.05rem; }
+        }
+
+        &.deposit-row {
+          background: #faf8f5;
+          margin: 0.45rem -1rem;
+          padding: 0.65rem 1rem;
+          border-radius: 8px;
+          border: 1px dashed #e5d5c5;
+          color: #92400e;
+
+          .t-val {
+            color: #b45309;
+            font-size: 1.05rem;
+          }
+        }
+
+        &.grand-total-row {
+          border-top: 1px solid #cbd5e1;
+          margin-top: 0.65rem;
+          padding-top: 0.65rem;
+          font-size: 0.95rem;
+          font-weight: 700;
+          color: #0f172a;
+
+          .t-val {
+            font-size: 1.15rem;
+            color: #0f172a;
+          }
+        }
+
+        &.advance-row {
+          color: #15803d;
+          font-size: 0.85rem;
+          .t-val { color: #15803d; }
+        }
+      }
+
+      /* Prominent Balance Due Banner */
+      .balance-due-banner {
+        margin: 1rem -0.5rem 0.75rem;
+        padding: 0.85rem 1.15rem;
+        background: linear-gradient(135deg, #1e2640 0%, #293556 100%);
+        color: #ffffff;
+        border-radius: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        box-shadow: 0 4px 15px rgba(30, 38, 64, 0.2);
+
+        .bal-label-wrap {
+          display: flex;
+          flex-direction: column;
+
+          .bal-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #ffffff;
+            letter-spacing: -0.01em;
+          }
+
+          .bal-sub {
+            font-size: 0.72rem;
+            color: #cbd5e1;
+            margin-top: 0.15rem;
+          }
+        }
+
+        .bal-amount {
+          font-size: 1.45rem;
+          font-weight: 800;
+          color: #fbbf24;
+          letter-spacing: -0.02em;
+        }
+      }
+
+      .return-settlement-box {
+        margin-top: 1rem;
+        padding: 0.75rem 1rem;
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        border-radius: 8px;
+
+        .settle-title {
+          font-size: 0.75rem;
+          font-weight: 700;
+          color: #166534;
+          text-transform: uppercase;
+          margin-bottom: 0.45rem;
+        }
+      }
+
+      .deposit-reminder-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.45rem;
+        font-size: 0.75rem;
+        color: #64748b;
+        background: #f8fafc;
+        padding: 0.5rem 0.75rem;
+        border-radius: 6px;
+        margin-top: 0.75rem;
+
+        i {
+          color: #dc9750;
+          font-size: 0.85rem;
+          margin-top: 0.05rem;
+        }
+
+        strong { color: #1e293b; }
+      }
+    }
+  }
+}
+
+/* ---------- 8. Signatures Row ---------- */
+.invoice-signatures-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-top: 1.5rem;
+  margin-top: 1rem;
+  border-top: 1px dashed #cbd5e1;
+  gap: 2rem;
+
+  .sign-block {
+    width: 250px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+
+    .sign-space {
+      height: 48px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      &.seal-wrap {
+        .seal-placeholder {
+          font-size: 0.65rem;
+          font-weight: 800;
+          letter-spacing: 0.1em;
+          color: #dc9750;
+          border: 1.5px dashed #dc9750;
+          padding: 0.25rem 0.75rem;
+          border-radius: 99px;
+          opacity: 0.7;
+          transform: rotate(-6deg);
+        }
+      }
+    }
+
+    .sign-line {
+      width: 100%;
+      border-top: 1.5px solid #94a3b8;
+      margin-bottom: 0.45rem;
+    }
+
+    .sign-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    .sign-sub {
+      font-size: 0.7rem;
+      color: #94a3b8;
+      margin-top: 0.2rem;
+      line-height: 1.3;
+    }
+  }
+}
+
+/* ---------- 9. Footer Note ---------- */
+.invoice-footer {
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #f1f5f9;
+  text-align: center;
+
+  .thank-you-msg {
+    margin: 0 0 0.35rem;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #dc9750;
+    letter-spacing: 0.02em;
+
+    i { color: #f59e0b; }
+  }
+
+  .computer-gen-msg {
+    margin: 0;
+    font-size: 0.72rem;
+    color: #94a3b8;
+  }
+}
+
+/* ---------- 10. Empty / Loading States ---------- */
+.invoice-loading, .invoice-empty {
+  max-width: 500px;
+  margin: 5rem auto;
+  text-align: center;
+  padding: 3rem 2rem;
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+
+  i { font-size: 3rem; margin-bottom: 1rem; display: block; }
+  h3 { margin: 0 0 0.5rem; font-weight: 700; color: #0f172a; }
+  p { margin: 0 0 1.5rem; color: #64748b; font-size: 0.9rem; }
+}
+
+/* ==============================================================================
+   PRINT STYLESHEET OPTIMIZATIONS (@media print)
+   ============================================================================== */
+@media print {
+  /* Hide all UI elements, navigation, sidebars, buttons */
+  .no-print,
+  .app-sidebar,
+  .sidebar,
+  .app-header,
+  .header,
+  .navbar,
+  .invoice-toolbar,
+  .whatsapp-drawer {
+    display: none !important;
+  }
+
+  /* Reset body and container backgrounds for pristine paper print */
+  body, html, :host {
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    min-height: auto !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 8mm 12mm 8mm 12mm;
+  }
+
+  .invoice-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+    border-radius: 0 !important;
+    color: #000000 !important;
+  }
+
+  .sheet-accent-bar {
+    height: 4px !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .invoice-header,
+  .invoice-cards-grid,
+  .invoice-table-section,
+  .invoice-summary-grid,
+  .invoice-signatures-row {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .invoice-table thead {
+    background: #1e2640 !important;
+    color: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .balance-due-banner {
+    background: #1e2640 !important;
+    color: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+
+    .bal-amount {
+      color: #fbbf24 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+  }
+
+  .totals-card,
+  .info-card,
+  .terms-card {
+    border: 1px solid #cbd5e1 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

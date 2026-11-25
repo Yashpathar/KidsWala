@@ -31,6 +31,7 @@ public class TodayReturnReportModel
     public int BookingID { get; set; }
     public string BookingNo { get; set; } = string.Empty;
     public string CustomerName { get; set; } = string.Empty;
+    public string ProductCode { get; set; } = string.Empty;
     public string ProductName { get; set; } = string.Empty;
     public DateTime ReturnDate { get; set; }
     public decimal DepositAmount { get; set; }
@@ -96,19 +97,33 @@ public class BookingCreateModel
 public class BookingUpdateModel
 {
     public int BookingID { get; set; }
+    public int? CustomerID { get; set; }
+    public string? CustomerName { get; set; }
+    public string? ContactNo1 { get; set; }
+    public string? ContactNo2 { get; set; }
+    public string? Address { get; set; }
+    public string? City { get; set; }
+    public DateTime? BookingDate { get; set; }
+    public DateTime? StartDate { get; set; }
+    public DateTime? EndDate { get; set; }
     public DateTime DeliveryDate { get; set; }
     public DateTime ReturnDate { get; set; }
     public int RentDays { get; set; }
     public decimal TotalRentAmount { get; set; }
+    public decimal DiscountAmount { get; set; }
     public decimal DepositAmount { get; set; }
     public decimal AdvanceAmount { get; set; }
     public decimal RemainingAmount { get; set; }
     public decimal TotalAmount { get; set; }
-    public string BookingStatus { get; set; } = string.Empty;
-    public string PaymentStatus { get; set; } = string.Empty;
+    public decimal ExtraChargePerDay { get; set; }
+    public int ExtraDays { get; set; }
+    public decimal ExtraChargeAmount { get; set; }
+    public string BookingStatus { get; set; } = "Booked";
+    public string PaymentStatus { get; set; } = "Partial";
     public string? DeliverySession { get; set; }
     public string? ReturnSession { get; set; }
     public string? Notes { get; set; }
+    public List<BookingDetailItemModel> Items { get; set; } = [];
 }
 
 public class BookingByIdModel

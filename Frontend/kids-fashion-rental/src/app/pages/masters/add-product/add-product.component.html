@@ -71,6 +71,12 @@
                 <button type="button" class="btn-subtle-sm" (click)="openImageLightbox()" title="View Full Image">
                   <i class="bi bi-zoom-in"></i> View
                 </button>
+                @if (isEditMode && !viewOnly && getGroupCode(form.productCode)) {
+                  <button type="button" class="btn-subtle-sm sync-sizes-btn" (click)="syncImageToAllSizesNow()" [disabled]="syncingGroupImage" title="Sync this image to all size variants of {{ getGroupCode(form.productCode) }}">
+                    <i class="bi" [class.bi-collection]="!syncingGroupImage" [class.bi-arrow-repeat]="syncingGroupImage" [class.spin]="syncingGroupImage"></i>
+                    {{ syncingGroupImage ? 'Syncing...' : 'Apply to All Sizes' }}
+                  </button>
+                }
                 @if (!viewOnly) {
                   <button type="button" class="btn-danger-sm" (click)="removeImage()" title="Remove Image">
                     <i class="bi bi-trash"></i> Remove
@@ -248,7 +254,7 @@
             <div class="group-sync-checkboxes">
               <label class="sync-checkbox">
                 <input type="checkbox" [(ngModel)]="applyImageToGroup" />
-                <span><i class="bi bi-image"></i> Apply updated image to all size variants of <strong>{{ getGroupCode(form.productCode) }}</strong></span>
+                <span><i class="bi bi-image"></i> Apply updated image to all size variants of <strong>{{ getGroupCode(form.productCode) }}</strong> <span class="badge-rec">Default</span></span>
               </label>
               <label class="sync-checkbox">
                 <input type="checkbox" [(ngModel)]="applyPriceToGroup" />

@@ -1,21 +1,42 @@
-<div class="return-report-page">
+<div class="return-report-container slide-up">
+  <!-- Page Header -->
   <div class="page-header flex-between">
-    <div>
+    <div class="header-info">
+      <div class="header-tag">
+        <i class="bi bi-arrow-return-left"></i>
+        <span>Rental Returns & Refunds</span>
+      </div>
       <h2>Return Report</h2>
-      <p class="breadcrumb">REPORTS / <strong>Return Report</strong></p>
+      <p class="breadcrumb">
+        REPORTS / <strong>Return Report</strong> · Track scheduled returns, product inspections & security deposit refunds
+      </p>
     </div>
-    <div class="toolbar no-print">
-      <div class="date-field" style="min-width: 140px;">
+
+    <!-- Action Toolbar -->
+    <div class="toolbar-actions no-print flex-gap align-center">
+      <div class="date-group" style="min-width: 160px;">
         <app-custom-datepicker label="From:" [(ngModel)]="fromDate" (dateChange)="load()"></app-custom-datepicker>
       </div>
-      <div class="date-field" style="min-width: 140px;">
+      <div class="date-group" style="min-width: 160px;">
         <app-custom-datepicker label="To:" [(ngModel)]="toDate" (dateChange)="load()"></app-custom-datepicker>
       </div>
-      <button type="button" class="btn-primary" (click)="load()" [disabled]="loading">
-        <i class="bi bi-arrow-clockwise" [class.spin]="loading"></i> Refresh
+      <button type="button" class="btn-primary btn-refresh" (click)="load()" [disabled]="loading" title="Refresh return records">
+        <i class="bi bi-arrow-clockwise" [class.spin]="loading"></i>
+        <span>Refresh</span>
       </button>
-      <button type="button" class="btn-outline" (click)="print()">
-        <i class="bi bi-printer"></i> Print
+      <button type="button" class="btn-outline" (click)="setToday()" [class.active-btn]="fromDate === toDate && fromDate" title="Today's returns">
+        Today
+      </button>
+      <button type="button" class="btn-outline" (click)="clearDates()" [class.active-btn]="!fromDate && !toDate" title="Show all dates">
+        All Dates
+      </button>
+      <button type="button" class="btn-outline" (click)="print()" title="Print report">
+        <i class="bi bi-printer"></i>
+        <span>Print</span>
+      </button>
+      <button type="button" class="btn-outline btn-guide-toggle" (click)="togglePolicyGuide()" [class.active]="showPolicyGuide" title="View Return Policies & Rules">
+        <i class="bi bi-info-circle"></i>
+        <span>Policies</span>
       </button>
     </div>
   </div>
@@ -23,100 +44,248 @@
   @if (message) {
     <div class="alert-banner" [class.success]="messageType === 'success'" [class.error]="messageType === 'error'">
       <i class="bi" [class.bi-check-circle-fill]="messageType === 'success'" [class.bi-exclamation-circle-fill]="messageType === 'error'"></i>
-      {{ message }}
+      <span>{{ message }}</span>
     </div>
   }
 
-  <div class="kpi-row no-print">
-    <div class="kpi-card">
-      <div class="kpi-icon pending"><i class="bi bi-hourglass-split"></i></div>
-      <div>
+  <!-- 4 Key Metric Cards Row -->
+  <div class="kpi-grid no-print">
+    <!-- Card 1: Total Returns -->
+    <div class="kpi-card ui-card" [class.active-kpi]="statusFilter === 'all'" (click)="setStatusFilter('all')" title="Filter: All returns">
+      <div class="kpi-icon-wrap blue">
+        <i class="bi bi-box-seam"></i>
+      </div>
+      <div class="kpi-content">
+        <span class="kpi-label">Total Scheduled</span>
+        <h3 class="kpi-val">{{ rows.length }}</h3>
+        <span class="kpi-sub"><i class="bi bi-calendar-event"></i> Selected date range</span>
+      </div>
+      @if (statusFilter === 'all') {
+        <span class="kpi-active-dot"></span>
+      }
+    </div>
+
+    <!-- Card 2: Pending Returns -->
+    <div class="kpi-card ui-card pending" [class.active-kpi]="statusFilter === 'pending'" (click)="setStatusFilter('pending')" title="Filter: Pending returns only">
+      <div class="kpi-icon-wrap amber">
+        <i class="bi bi-hourglass-split"></i>
+      </div>
+      <div class="kpi-content">
         <span class="kpi-label">Pending Returns</span>
-        <strong class="kpi-value">{{ pendingCount }}</strong>
+        <h3 class="kpi-val">{{ pendingCount }}</h3>
+        <span class="kpi-sub warn"><i class="bi bi-clock"></i> Delivered · Awaiting Return</span>
       </div>
+      @if (statusFilter === 'pending') {
+        <span class="kpi-active-dot amber"></span>
+      }
     </div>
-    <div class="kpi-card">
-      <div class="kpi-icon done"><i class="bi bi-check2-circle"></i></div>
-      <div>
-        <span class="kpi-label">Completed</span>
-        <strong class="kpi-value">{{ completedCount }}</strong>
+
+    <!-- Card 3: Completed Returns -->
+    <div class="kpi-card ui-card completed" [class.active-kpi]="statusFilter === 'completed'" (click)="setStatusFilter('completed')" title="Filter: Completed returns only">
+      <div class="kpi-icon-wrap green">
+        <i class="bi bi-check2-circle"></i>
       </div>
+      <div class="kpi-content">
+        <span class="kpi-label">Completed Returns</span>
+        <h3 class="kpi-val">{{ completedCount }}</h3>
+        <span class="kpi-sub success"><i class="bi bi-shield-check"></i> Returned & Settled</span>
+      </div>
+      @if (statusFilter === 'completed') {
+        <span class="kpi-active-dot green"></span>
+      }
     </div>
-    <div class="kpi-card">
-      <div class="kpi-icon deposit"><i class="bi bi-wallet2"></i></div>
-      <div>
-        <span class="kpi-label">Deposit to Refund</span>
-        <strong class="kpi-value">{{ pendingDepositTotal | currency:'INR':'symbol':'1.0-0' }}</strong>
+
+    <!-- Card 4: Security Deposit to Settle -->
+    <div class="kpi-card ui-card deposit">
+      <div class="kpi-icon-wrap gold">
+        <i class="bi bi-wallet2"></i>
+      </div>
+      <div class="kpi-content">
+        <span class="kpi-label">Deposit to Settle</span>
+        <h3 class="kpi-val">{{ pendingDepositTotal | currency:'INR':'symbol':'1.0-0' }}</h3>
+        <span class="kpi-sub"><i class="bi bi-cash-stack"></i> Held on pending returns</span>
       </div>
     </div>
   </div>
 
-  <div class="info-cards no-print">
-    <div class="info-card">
-      <i class="bi bi-calendar-check"></i>
-      <div>
-        <strong>Early return</strong>
-        <p>Return before scheduled date — no late fee</p>
+  <!-- Collapsible Return Policy Guide Ribbon -->
+  @if (showPolicyGuide) {
+    <div class="policy-guide-card ui-card slide-up no-print">
+      <div class="policy-guide-header">
+        <div class="guide-title">
+          <i class="bi bi-shield-check text-gold"></i>
+          <strong>Return Policies & Operational Guidelines</strong>
+        </div>
+        <button type="button" class="btn-guide-close" (click)="togglePolicyGuide()" title="Close guide">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+      <div class="policy-grid">
+        <div class="policy-item">
+          <div class="p-icon early"><i class="bi bi-calendar-check"></i></div>
+          <div>
+            <h6>Early Return</h6>
+            <p>Item returned on or before scheduled date. Full security deposit refunded (no late fee).</p>
+          </div>
+        </div>
+        <div class="policy-item">
+          <div class="p-icon late"><i class="bi bi-clock-history"></i></div>
+          <div>
+            <h6>Late Return</h6>
+            <p>Extra days calculated automatically based on product rental rate and deducted from deposit.</p>
+          </div>
+        </div>
+        <div class="policy-item">
+          <div class="p-icon damage"><i class="bi bi-shield-exclamation"></i></div>
+          <div>
+            <h6>Damage / Loss Inspection</h6>
+            <p>Specify damage, stain, or missing accessories fee. Deducted from deposit before final refund.</p>
+          </div>
+        </div>
       </div>
     </div>
-    <div class="info-card">
-      <i class="bi bi-clock-history"></i>
-      <div>
-        <strong>Late return</strong>
-        <p>Extra days charged from deposit automatically</p>
-      </div>
-    </div>
-    <div class="info-card">
-      <i class="bi bi-shield-exclamation"></i>
-      <div>
-        <strong>Product problem</strong>
-        <p>Damage amount cut from deposit at return</p>
-      </div>
-    </div>
-  </div>
+  }
 
+  <!-- Returns Main Table Card -->
   <div class="ui-card table-card table-wrap desktop-table">
-    <div class="table-top no-print">
-      <h3><i class="bi bi-list-check"></i> Returns List</h3>
-      <span class="count-pill">{{ rows.length }} booking(s)</span>
+    <!-- Table Controls Bar -->
+    <div class="table-controls-bar no-print">
+      <div class="controls-left">
+        <div class="table-heading">
+          <i class="bi bi-list-check"></i>
+          <h3>Returns List</h3>
+        </div>
+
+        <!-- Status Filter Tabs -->
+        <div class="status-tab-pills">
+          <button
+            type="button"
+            class="tab-pill"
+            [class.active]="statusFilter === 'all'"
+            (click)="setStatusFilter('all')"
+          >
+            All
+            <span class="tab-badge">{{ rows.length }}</span>
+          </button>
+          <button
+            type="button"
+            class="tab-pill pending"
+            [class.active]="statusFilter === 'pending'"
+            (click)="setStatusFilter('pending')"
+          >
+            <i class="bi bi-hourglass-split"></i> Pending
+            <span class="tab-badge">{{ pendingCount }}</span>
+          </button>
+          <button
+            type="button"
+            class="tab-pill completed"
+            [class.active]="statusFilter === 'completed'"
+            (click)="setStatusFilter('completed')"
+          >
+            <i class="bi bi-check2"></i> Completed
+            <span class="tab-badge">{{ completedCount }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="controls-right">
+        <!-- Search Box -->
+        <div class="search-input-box">
+          <i class="bi bi-search search-icon"></i>
+          <input
+            type="text"
+            [(ngModel)]="search"
+            placeholder="Search booking, customer, product..."
+            aria-label="Search returns"
+          />
+          @if (search) {
+            <button type="button" class="btn-clear-search" (click)="clearSearch()" title="Clear search">
+              <i class="bi bi-x-circle-fill"></i>
+            </button>
+          }
+        </div>
+      </div>
     </div>
 
-    <table class="data-table">
+    <!-- Modern Data Table -->
+    <table class="data-table modern-table">
       <thead>
         <tr>
-          <th>Booking No</th>
-          <th>Customer</th>
-          <th>Product</th>
-          <th>Return Date</th>
-          <th>Deposit</th>
-          <th>Status</th>
-          <th class="num">Extra Days</th>
-          <th class="money">Late Charge</th>
-          <th class="money">Damage Cut</th>
-          <th class="money">Refund</th>
-          <th class="money">Profit</th>
-          <th class="action no-print">Action</th>
+          <th style="min-width: 110px;">Booking No</th>
+          <th style="min-width: 140px;">Customer</th>
+          <th style="min-width: 170px;">Booked Items</th>
+          <th style="min-width: 140px;">Return Date</th>
+          <th class="money" style="min-width: 95px;">Deposit</th>
+          <th style="min-width: 130px; text-align: center;">Status</th>
+          <th class="num" style="min-width: 80px;">Extra Days</th>
+          <th class="money" style="min-width: 100px;">Late Fee</th>
+          <th class="money" style="min-width: 100px;">Damage Cut</th>
+          <th class="money" style="min-width: 105px;">Refund</th>
+          <th class="money" style="min-width: 95px;">Profit</th>
+          <th class="action no-print" style="min-width: 150px; text-align: center;">Action</th>
         </tr>
       </thead>
       <tbody>
         @if (loading) {
-          <tr><td colspan="12" class="empty-row"><i class="bi bi-arrow-repeat spin"></i> Loading...</td></tr>
-        } @else if (!rows.length) {
+          <tr>
+            <td colspan="12" class="empty-row loading-row">
+              <div class="loading-state">
+                <i class="bi bi-arrow-repeat spin"></i>
+                <span>Loading return records...</span>
+              </div>
+            </td>
+          </tr>
+        } @else if (!filteredRows.length) {
           <tr>
             <td colspan="12" class="empty-row">
-              <i class="bi bi-inbox"></i>
-              <p>No returns scheduled for this date</p>
+              <div class="empty-state-content">
+                <div class="empty-icon-circle">
+                  <i class="bi bi-inbox"></i>
+                </div>
+                <h4>No Return Records Found</h4>
+                <p>
+                  @if (search || statusFilter !== 'all') {
+                    No bookings match your active filter.
+                  } @else {
+                    No returns are scheduled for the selected date range.
+                  }
+                </p>
+                <div class="empty-action-btns no-print">
+                  @if (search || statusFilter !== 'all') {
+                    <button type="button" class="btn-outline" (click)="clearSearch(); statusFilter = 'all'">
+                      <i class="bi bi-arrow-counterclockwise"></i> Reset Filters
+                    </button>
+                  } @else {
+                    <button type="button" class="btn-outline" (click)="clearDates()">
+                      <i class="bi bi-calendar3"></i> View All Dates
+                    </button>
+                    <button type="button" class="btn-primary" (click)="setToday()">
+                      <i class="bi bi-calendar-check"></i> Today's Returns
+                    </button>
+                  }
+                </div>
+              </div>
             </td>
           </tr>
         }
-        @for (r of rows; track r.bookingID) {
+        @for (r of filteredRows; track r.bookingID) {
           <tr [class.row-pending]="canProcess(r)">
-            <td><span class="booking-code">{{ r.bookingNo }}</span></td>
+            <!-- Booking No -->
             <td>
-              <span class="customer-name">{{ r.customerName }}</span>
+              <span class="booking-code-chip">#{{ r.bookingNo }}</span>
             </td>
-            <td class="product-cell" (click)="openProductDetails(r)">
-              <div class="product-codes-wrapper" title="Click to view booked product details">
+
+            <!-- Customer -->
+            <td>
+              <div class="customer-info-cell">
+                <span class="customer-avatar"><i class="bi bi-person-fill"></i></span>
+                <strong class="customer-name" [title]="r.customerName">{{ r.customerName }}</strong>
+              </div>
+            </td>
+
+            <!-- Product -->
+            <td class="product-cell" (click)="openProductDetails(r)" title="Click to view booked item details & sizes">
+              <div class="product-codes-wrapper">
                 @for (code of getProductCodesList(r.productCode).slice(0, 1); track $index) {
                   <span class="code-chip"><i class="bi bi-upc-scan"></i> {{ code }}</span>
                 }
@@ -124,28 +293,95 @@
                   <span class="code-chip-more"><i class="bi bi-chevron-down"></i> +{{ getProductCodesList(r.productCode).length - 1 }} More</span>
                 }
                 @if (!r.productCode) {
-                  <span class="code-chip"><i class="bi bi-box-seam"></i> View Details</span>
+                  <span class="code-chip"><i class="bi bi-box-seam"></i> View Items</span>
                 }
               </div>
               @if (r.productName) {
-                <div class="product-sub-name">{{ formatProductNames(r.productName) }}</div>
+                <div class="product-sub-name" [title]="formatProductNames(r.productName)">
+                  {{ formatProductNames(r.productName) }}
+                </div>
               }
             </td>
+
+            <!-- Return Date -->
             <td>
-              {{ r.returnDate | date:'dd-MM-yyyy' }}
-              @if (r.returnSession) {
-                <span class="session-badge" [class.day]="r.returnSession === 'Day'" [class.night]="r.returnSession === 'Night'">
-                  {{ r.returnSession === 'Day' ? '☀️ Day' : '🌙 Night' }}
+              <div class="return-date-cell">
+                <span class="date-str">{{ r.returnDate | date:'dd-MM-yyyy' }}</span>
+                @if (r.returnSession) {
+                  <span class="session-badge" [class.day]="r.returnSession === 'Day'" [class.night]="r.returnSession === 'Night'">
+                    {{ r.returnSession === 'Day' ? '☀️ Day' : '🌙 Night' }}
+                  </span>
+                }
+                @if (canProcess(r) && isOverdue(r.returnDate, r.bookingStatus)) {
+                  <span class="overdue-tag" title="Scheduled return date has passed">
+                    <i class="bi bi-exclamation-triangle-fill"></i> Overdue ({{ getOverdueDays(r.returnDate) }}d)
+                  </span>
+                }
+              </div>
+            </td>
+
+            <!-- Deposit -->
+            <td class="money">
+              <strong class="deposit-amount">{{ r.depositAmount | currency:'INR' }}</strong>
+            </td>
+
+            <!-- Status -->
+            <td style="text-align: center;">
+              @if (canProcess(r)) {
+                <span class="modern-badge pending">
+                  <span class="badge-dot"></span> Pending Return
+                </span>
+              } @else if (r.bookingStatus === 'Late Returned') {
+                <span class="modern-badge late">
+                  <i class="bi bi-clock-history"></i> Late Returned
+                </span>
+              } @else {
+                <span class="modern-badge completed">
+                  <i class="bi bi-check2"></i> Returned
                 </span>
               }
             </td>
-            <td class="money"><strong>{{ r.depositAmount | currency:'INR' }}</strong></td>
-            <td><span class="status-badge" [class]="statusClass(r.bookingStatus)">{{ r.bookingStatus }}</span></td>
-            <td class="num">{{ r.extraDays || 0 }}</td>
-            <td class="money" [class.text-danger]="r.extraChargeAmount > 0">{{ r.extraChargeAmount | currency:'INR' }}</td>
-            <td class="money" [class.text-danger]="r.damageDeductionAmount > 0">{{ r.damageDeductionAmount | currency:'INR' }}</td>
-            <td class="money text-success"><strong>{{ r.finalRefundAmount | currency:'INR' }}</strong></td>
-            <td class="money">{{ r.finalProfitAmount | currency:'INR' }}</td>
+
+            <!-- Extra Days -->
+            <td class="num">
+              @if (r.extraDays > 0) {
+                <span class="extra-days-tag">+{{ r.extraDays }} d</span>
+              } @else {
+                <span class="text-muted">—</span>
+              }
+            </td>
+
+            <!-- Late Charge -->
+            <td class="money">
+              @if (r.extraChargeAmount > 0) {
+                <span class="charge-deduction">- {{ r.extraChargeAmount | currency:'INR' }}</span>
+              } @else {
+                <span class="text-muted">₹0</span>
+              }
+            </td>
+
+            <!-- Damage Cut -->
+            <td class="money">
+              @if (r.damageDeductionAmount > 0) {
+                <span class="damage-deduction">- {{ r.damageDeductionAmount | currency:'INR' }}</span>
+              } @else {
+                <span class="text-muted">₹0</span>
+              }
+            </td>
+
+            <!-- Refund Amount -->
+            <td class="money">
+              <strong class="refund-amount text-success">
+                {{ r.finalRefundAmount | currency:'INR' }}
+              </strong>
+            </td>
+
+            <!-- Profit -->
+            <td class="money">
+              <span class="profit-amount">{{ r.finalProfitAmount | currency:'INR' }}</span>
+            </td>
+
+            <!-- Action -->
             <td class="action no-print">
               @if (canProcess(r)) {
                 <button type="button" class="btn-process-return" (click)="openReturn(r)">
@@ -153,30 +389,74 @@
                   <span>Process Return</span>
                 </button>
               } @else {
-                <span class="status-done"><i class="bi bi-check-lg"></i> Completed</span>
+                <button type="button" class="btn-completed-view" (click)="openProductDetails(r)" title="Click to view details">
+                  <i class="bi bi-check-circle-fill"></i>
+                  <span>Completed</span>
+                </button>
               }
             </td>
           </tr>
         }
       </tbody>
+      @if (filteredRows.length > 0) {
+        <tfoot>
+          <tr class="table-summary-row">
+            <td colspan="4">
+              <strong>Total ({{ filteredRows.length }} Returns)</strong>
+            </td>
+            <td class="money">
+              <strong>{{ totalDepositHeld | currency:'INR' }}</strong>
+            </td>
+            <td></td>
+            <td></td>
+            <td class="money">
+              @if (totalLateCharges > 0) {
+                <span class="text-danger">- {{ totalLateCharges | currency:'INR' }}</span>
+              } @else {
+                <span class="text-muted">₹0</span>
+              }
+            </td>
+            <td class="money">
+              @if (totalDamageDeductions > 0) {
+                <span class="text-danger">- {{ totalDamageDeductions | currency:'INR' }}</span>
+              } @else {
+                <span class="text-muted">₹0</span>
+              }
+            </td>
+            <td class="money">
+              <strong class="text-success">{{ totalRefundAmount | currency:'INR' }}</strong>
+            </td>
+            <td class="money">
+              <strong>{{ totalProfitAmount | currency:'INR' }}</strong>
+            </td>
+            <td></td>
+          </tr>
+        </tfoot>
+      }
     </table>
   </div>
 
-  <!-- Mobile cards -->
+  <!-- Mobile Card List for Smartphones -->
   <div class="mobile-list no-print">
-    @if (!loading && !rows.length) {
+    @if (!loading && !filteredRows.length) {
       <div class="ui-card empty-card">
         <i class="bi bi-inbox"></i>
-        <p>No returns for this date</p>
+        <p>No returns found for selected criteria</p>
       </div>
     }
-    @for (r of rows; track r.bookingID) {
+    @for (r of filteredRows; track r.bookingID) {
       <div class="ui-card return-card" [class.pending]="canProcess(r)">
         <div class="card-head">
-          <span class="booking-code">{{ r.bookingNo }}</span>
-          <span class="status-badge" [class]="statusClass(r.bookingStatus)">{{ r.bookingStatus }}</span>
+          <span class="booking-code-chip">#{{ r.bookingNo }}</span>
+          @if (canProcess(r)) {
+            <span class="modern-badge pending"><span class="badge-dot"></span> Pending</span>
+          } @else {
+            <span class="modern-badge completed"><i class="bi bi-check2"></i> Returned</span>
+          }
         </div>
-        <p class="card-customer">{{ r.customerName }}</p>
+        <p class="card-customer">
+          <i class="bi bi-person-fill text-muted me-1"></i> {{ r.customerName }}
+        </p>
         <p class="card-product">
           <button type="button" class="btn-product-code-chip" (click)="openProductDetails(r)">
             <i class="bi bi-upc-scan"></i> {{ r.productCode || r.productName }}
@@ -184,16 +464,22 @@
         </p>
         <div class="card-grid">
           <div>
-            <span>Return</span>
+            <span>Return Date</span>
             <strong>
               {{ r.returnDate | date:'dd-MM-yyyy' }}
-              <span class="session-badge" [class.day]="r.returnSession === 'Day'" [class.night]="r.returnSession === 'Night'">
-                {{ r.returnSession === 'Day' ? '☀️' : '🌙' }}
-              </span>
+              @if (r.returnSession) {
+                <small class="text-muted">({{ r.returnSession }})</small>
+              }
             </strong>
           </div>
-          <div><span>Deposit</span><strong>{{ r.depositAmount | currency:'INR' }}</strong></div>
-          <div><span>Refund</span><strong class="text-success">{{ r.finalRefundAmount | currency:'INR' }}</strong></div>
+          <div>
+            <span>Deposit Held</span>
+            <strong>{{ r.depositAmount | currency:'INR' }}</strong>
+          </div>
+          <div>
+            <span>Refund</span>
+            <strong class="text-success">{{ r.finalRefundAmount | currency:'INR' }}</strong>
+          </div>
         </div>
         @if (canProcess(r)) {
           <button type="button" class="btn-process-return full" (click)="openReturn(r)">
@@ -205,12 +491,15 @@
   </div>
 </div>
 
+<!-- ============================================================== -->
+<!-- Process Return Modal Popup                                     -->
+<!-- ============================================================== -->
 @if (returnOpen && activeRow) {
   <div class="app-modal-backdrop" (click)="closeReturn()">
     <div class="app-modal-panel return-modal ui-card" (click)="$event.stopPropagation()">
       <div class="modal-header">
         <div>
-          <h3><i class="bi bi-arrow-return-left"></i> Process Return</h3>
+          <h3><i class="bi bi-arrow-return-left"></i> Process Return & Settle Refund</h3>
           <p>{{ activeRow.bookingNo }} · {{ activeRow.customerName }}</p>
         </div>
         <button type="button" class="btn-close-modal" (click)="closeReturn()" aria-label="Close">
@@ -220,7 +509,7 @@
 
       <div class="product-chip flex-between align-center">
         <div>
-          <i class="bi bi-bag-check me-1"></i>
+          <i class="bi bi-bag-check me-1 text-gold"></i>
           <strong>{{ getProductCodesList(activeRow.productCode).slice(0, 1).join(', ') || activeRow.productCode || activeRow.productName }}</strong>
           <small class="d-block text-muted">{{ formatProductNames(activeRow.productName) }}</small>
         </div>
@@ -273,12 +562,12 @@
       }
 
       <div class="return-hints">
-        <span class="hint-pill"><i class="bi bi-calendar-event"></i> Scheduled {{ scheduledReturnDate | date:'dd-MM-yyyy' }}</span>
+        <span class="hint-pill"><i class="bi bi-calendar-event"></i> Scheduled: {{ scheduledReturnDate | date:'dd-MM-yyyy' }}</span>
         @if (returnIsEarly) {
-          <span class="badge-early"><i class="bi bi-calendar-check"></i> Early return</span>
+          <span class="badge-early"><i class="bi bi-calendar-check"></i> Early Return</span>
         }
         @if (returnIsLate) {
-          <span class="badge-late"><i class="bi bi-exclamation-triangle"></i> Late {{ extraDays }} day(s)</span>
+          <span class="badge-late"><i class="bi bi-exclamation-triangle"></i> Late Return ({{ extraDays }} days)</span>
         }
       </div>
 
@@ -286,10 +575,10 @@
         <div class="modal-col">
           <app-custom-datepicker label="Actual Return Date" [(ngModel)]="returnDate" (dateChange)="onReturnDateChange()"></app-custom-datepicker>
 
-          <label>Problem notes</label>
-          <textarea class="field" [(ngModel)]="returnNotes" rows="3" placeholder="Stain, tear, missing button…"></textarea>
+          <label>Problem / Inspection Notes</label>
+          <textarea class="field" [(ngModel)]="returnNotes" rows="3" placeholder="Note stains, tears, missing buttons, or repairs needed..."></textarea>
 
-          <label>Refund mode</label>
+          <label>Refund Mode</label>
           <div class="mode-btns">
             <button type="button" [class.active]="returnMode === 'Cash'" (click)="returnMode = 'Cash'">
               <i class="bi bi-cash-stack"></i> Cash
@@ -299,8 +588,8 @@
             </button>
           </div>
           @if (returnMode === 'Online') {
-            <label>Transaction No.</label>
-            <input class="field" [(ngModel)]="returnTxn" placeholder="UPI / bank ref" />
+            <label>Transaction No. / UPI Ref</label>
+            <input class="field" [(ngModel)]="returnTxn" placeholder="UPI / Bank reference ID" />
           }
         </div>
 
@@ -308,7 +597,7 @@
           <div class="flow-breakdown">
             <div class="fb-row"><span>Deposit held</span><strong>{{ activeRow.depositAmount | currency:'INR' }}</strong></div>
             @if (lateCharge > 0) {
-              <div class="fb-row warn"><span>Late charge</span><strong>- {{ lateCharge | currency:'INR' }}</strong></div>
+              <div class="fb-row warn"><span>Late charge ({{ extraDays }} days)</span><strong>- {{ lateCharge | currency:'INR' }}</strong></div>
             }
             @if (damageDeduction > 0) {
               <div class="fb-row warn"><span>Damage cut</span><strong>- {{ damageDeduction | currency:'INR' }}</strong></div>
@@ -316,14 +605,14 @@
             <div class="fb-row total"><span>Refund to customer</span><strong>{{ refundAmount | currency:'INR' }}</strong></div>
           </div>
 
-          <label>Damage / problem (from deposit)</label>
+          <label>Damage / Problem Deduction (from deposit)</label>
           <div class="amount-adj">
             <button type="button" class="adj-btn" (click)="adjustDamage(-100)">−</button>
             <input type="number" [(ngModel)]="damageDeduction" (ngModelChange)="onDamageChange()" min="0" />
             <button type="button" class="adj-btn" (click)="adjustDamage(100)">+</button>
           </div>
 
-          <label>Refund amount</label>
+          <label>Net Refund Amount</label>
           <div class="amount-adj">
             <button type="button" class="adj-btn" (click)="adjustRefund(-100)">−</button>
             <input type="number" [(ngModel)]="refundAmount" />
@@ -336,14 +625,16 @@
         <button type="button" class="btn-outline" (click)="closeReturn()">Cancel</button>
         <button type="button" class="btn-primary" (click)="confirmReturn()" [disabled]="flowSaving">
           <i class="bi bi-check2-circle"></i>
-          {{ flowSaving ? 'Processing...' : 'Confirm Return & Refund' }}
+          {{ flowSaving ? 'Processing...' : 'Confirm Return & Settle Refund' }}
         </button>
       </div>
     </div>
   </div>
 }
 
-<!-- Booked Product Details Modal Popup -->
+<!-- ============================================================== -->
+<!-- Booked Product Details Modal Popup                             -->
+<!-- ============================================================== -->
 @if (productDetailsOpen && activeRow) {
   <div class="app-modal-backdrop" (click)="closeReturn()">
     <div class="app-modal-panel ui-card product-details-modal" (click)="$event.stopPropagation()">
@@ -353,7 +644,7 @@
       </div>
 
       <div class="booking-meta-bar">
-        <div class="meta-item"><span>Booking No:</span> <strong>{{ activeRow.bookingNo }}</strong></div>
+        <div class="meta-item"><span>Booking No:</span> <strong>#{{ activeRow.bookingNo }}</strong></div>
         <div class="meta-item"><span>Customer:</span> <strong>{{ activeRow.customerName }}</strong></div>
         <div class="meta-item">
           <span>Return Date:</span> 

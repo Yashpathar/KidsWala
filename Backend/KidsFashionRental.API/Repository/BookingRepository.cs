@@ -28,6 +28,12 @@ public class BookingRepository : IBookingRepository
                 using (var cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = @"
+                        IF COL_LENGTH('tblBookings', 'BranchID') IS NULL
+                            ALTER TABLE tblBookings ADD BranchID INT NULL;
+                        IF COL_LENGTH('tblBookings', 'ExtraDays') IS NULL
+                            ALTER TABLE tblBookings ADD ExtraDays INT DEFAULT 0;
+                        IF COL_LENGTH('tblBookings', 'ExtraChargeAmount') IS NULL
+                            ALTER TABLE tblBookings ADD ExtraChargeAmount DECIMAL(18,2) DEFAULT 0;
                         IF COL_LENGTH('tblBookings', 'DeliverySession') IS NULL
                             ALTER TABLE tblBookings ADD DeliverySession VARCHAR(20) NULL;
                         IF COL_LENGTH('tblBookings', 'ReturnSession') IS NULL
@@ -39,51 +45,103 @@ public class BookingRepository : IBookingRepository
                 {
                     cmd.CommandText = @"
 CREATE OR ALTER PROCEDURE SP_AddBooking
-    @CompanyID INT, @BookingNo VARCHAR(50), @CustomerID INT, @BookingCreatedBy INT,
-    @BookingDate DATE, @StartDate DATE, @EndDate DATE, @DeliveryDate DATE, @ReturnDate DATE,
-    @RentDays INT, @TotalRentAmount DECIMAL(18,2), @DiscountAmount DECIMAL(18,2),
-    @DepositAmount DECIMAL(18,2), @AdvanceAmount DECIMAL(18,2), @RemainingAmount DECIMAL(18,2),
-    @TotalAmount DECIMAL(18,2), @ExtraChargePerDay DECIMAL(18,2), @BookingStatus VARCHAR(50),
-    @PaymentStatus VARCHAR(50), @Notes NVARCHAR(MAX), @BookingDetailsJson NVARCHAR(MAX),
-    @DeliverySession VARCHAR(20) = NULL, @ReturnSession VARCHAR(20) = NULL
+    @CompanyID INT = NULL,
+    @BranchID INT = NULL,
+    @BookingNo VARCHAR(50),
+    @CustomerID INT,
+    @BookingCreatedBy INT,
+    @BookingDate DATE,
+    @StartDate DATE,
+    @EndDate DATE,
+    @DeliveryDate DATE,
+    @ReturnDate DATE,
+    @RentDays INT = 0,
+    @TotalRentAmount DECIMAL(18,2) = 0,
+    @DiscountAmount DECIMAL(18,2) = 0,
+    @DepositAmount DECIMAL(18,2) = 0,
+    @AdvanceAmount DECIMAL(18,2) = 0,
+    @RemainingAmount DECIMAL(18,2) = 0,
+    @TotalAmount DECIMAL(18,2) = 0,
+    @ExtraChargePerDay DECIMAL(18,2) = 0,
+    @ExtraDays INT = 0,
+    @ExtraChargeAmount DECIMAL(18,2) = 0,
+    @BookingStatus VARCHAR(50) = 'Booked',
+    @PaymentStatus VARCHAR(50) = 'Pending',
+    @DeliverySession VARCHAR(20) = NULL,
+    @ReturnSession VARCHAR(20) = NULL,
+    @Notes NVARCHAR(MAX) = NULL,
+    @BookingDetailsJson NVARCHAR(MAX)
 AS
 BEGIN
     SET NOCOUNT ON;
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        INSERT INTO tblBookings(CompanyID,BookingNo,CustomerID,BookingCreatedBy,BookingDate,StartDate,EndDate,
-            DeliveryDate,ReturnDate,RentDays,TotalRentAmount,DiscountAmount,DepositAmount,AdvanceAmount,
-            RemainingAmount,TotalAmount,ExtraChargePerDay,BookingStatus,PaymentStatus,Notes,
-            DeliverySession,ReturnSession)
-        VALUES(@CompanyID,@BookingNo,@CustomerID,@BookingCreatedBy,@BookingDate,@StartDate,@EndDate,
-            @DeliveryDate,@ReturnDate,@RentDays,@TotalRentAmount,@DiscountAmount,@DepositAmount,@AdvanceAmount,
-            @RemainingAmount,@TotalAmount,@ExtraChargePerDay,@BookingStatus,@PaymentStatus,@Notes,
-            @DeliverySession,@ReturnSession);
+        INSERT INTO tblBookings(CompanyID, BranchID, BookingNo, CustomerID, BookingCreatedBy, BookingDate, StartDate, EndDate,
+            DeliveryDate, ReturnDate, RentDays, TotalRentAmount, DiscountAmount, DepositAmount, AdvanceAmount,
+            RemainingAmount, TotalAmount, ExtraChargePerDay, ExtraDays, ExtraChargeAmount, BookingStatus, PaymentStatus, Notes,
+            DeliverySession, ReturnSession)
+        VALUES(@CompanyID, @BranchID, @BookingNo, @CustomerID, @BookingCreatedBy, @BookingDate, @StartDate, @EndDate,
+            @DeliveryDate, @ReturnDate, @RentDays, @TotalRentAmount, @DiscountAmount, @DepositAmount, @AdvanceAmount,
+            @RemainingAmount, @TotalAmount, @ExtraChargePerDay, @ExtraDays, @ExtraChargeAmount, @BookingStatus, @PaymentStatus, @Notes,
+            @DeliverySession, @ReturnSession);
 
         DECLARE @BookingID INT = SCOPE_IDENTITY();
 
-        INSERT INTO tblBookingDetails(BookingID,ProductID,ProductCode,ProductName,Size,Color,RentAmount,DepositAmount,DiscountPercent,FinalRentAmount)
-        SELECT @BookingID, ProductID, ProductCode, ProductName, Size, Color, RentAmount, DepositAmount, DiscountPercent, FinalRentAmount
+        INSERT INTO tblBookingDetails(
+            BookingID, ProductID, ProductCode, ProductName, Size, Color,
+            RentAmount, DepositAmount, DiscountPercent, FinalRentAmount,
+            IsFullSet, TopCode, TopSize, BottomCode, BottomSize
+        )
+        SELECT @BookingID,
+            COALESCE(j.ProductID, j.productID),
+            COALESCE(j.ProductCode, j.productCode),
+            COALESCE(j.ProductName, j.productName),
+            COALESCE(j.Size, j.size),
+            COALESCE(j.Color, j.color),
+            COALESCE(j.RentAmount, j.rentAmount, 0),
+            COALESCE(j.DepositAmount, j.depositAmount, 0),
+            COALESCE(j.DiscountPercent, j.discountPercent, 0),
+            COALESCE(j.FinalRentAmount, j.finalRentAmount, 0),
+            ISNULL(COALESCE(j.IsFullSet, j.isFullSet), 0),
+            COALESCE(j.TopCode, j.topCode),
+            COALESCE(j.TopSize, j.topSize),
+            COALESCE(j.BottomCode, j.bottomCode),
+            COALESCE(j.BottomSize, j.bottomSize)
         FROM OPENJSON(@BookingDetailsJson)
         WITH (
-            ProductID INT, ProductCode VARCHAR(50), ProductName VARCHAR(200), Size VARCHAR(50), Color VARCHAR(50),
-            RentAmount DECIMAL(18,2), DepositAmount DECIMAL(18,2), DiscountPercent DECIMAL(18,2), FinalRentAmount DECIMAL(18,2)
-        );
+            ProductID INT '$.ProductID', productID INT '$.productID',
+            ProductCode VARCHAR(50) '$.ProductCode', productCode VARCHAR(50) '$.productCode',
+            ProductName VARCHAR(200) '$.ProductName', productName VARCHAR(200) '$.productName',
+            Size VARCHAR(50) '$.Size', size VARCHAR(50) '$.size',
+            Color VARCHAR(50) '$.Color', color VARCHAR(50) '$.color',
+            RentAmount DECIMAL(18,2) '$.RentAmount', rentAmount DECIMAL(18,2) '$.rentAmount',
+            DepositAmount DECIMAL(18,2) '$.DepositAmount', depositAmount DECIMAL(18,2) '$.depositAmount',
+            DiscountPercent DECIMAL(18,2) '$.DiscountPercent', discountPercent DECIMAL(18,2) '$.discountPercent',
+            FinalRentAmount DECIMAL(18,2) '$.FinalRentAmount', finalRentAmount DECIMAL(18,2) '$.finalRentAmount',
+            IsFullSet BIT '$.IsFullSet', isFullSet BIT '$.isFullSet',
+            TopCode VARCHAR(50) '$.TopCode', topCode VARCHAR(50) '$.topCode',
+            TopSize VARCHAR(50) '$.TopSize', topSize VARCHAR(50) '$.topSize',
+            BottomCode VARCHAR(50) '$.BottomCode', bottomCode VARCHAR(50) '$.bottomCode',
+            BottomSize VARCHAR(50) '$.BottomSize', bottomSize VARCHAR(50) '$.bottomSize'
+        ) j;
 
         UPDATE P SET IsAvailable = 0, CurrentBookingID = @BookingID, NextAvailableDate = DATEADD(DAY,1,@ReturnDate)
         FROM tblProducts P
         INNER JOIN tblBookingDetails BD ON P.ProductID = BD.ProductID
         WHERE BD.BookingID = @BookingID;
 
-        INSERT INTO tblNotifications(CompanyID,Title,Message,NotificationType,ReferenceID,UserID)
-        VALUES(@CompanyID,'New Booking','Booking '+@BookingNo+' created','Booking',@BookingID,@BookingCreatedBy);
+        IF OBJECT_ID('tblNotifications', 'U') IS NOT NULL
+        BEGIN
+            INSERT INTO tblNotifications(CompanyID, Title, Message, NotificationType, ReferenceID, UserID)
+            VALUES(@CompanyID, 'New Booking', 'Booking ' + @BookingNo + ' created', 'Booking', @BookingID, @BookingCreatedBy);
+        END
 
-        COMMIT;
+        COMMIT TRANSACTION;
         SELECT 1 AS Success, 'Booking Added Successfully' AS Message, @BookingID AS ID, @BookingNo AS BookingNo;
     END TRY
     BEGIN CATCH
-        IF @@TRANCOUNT > 0 ROLLBACK;
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
         SELECT 0 AS Success, ERROR_MESSAGE() AS Message, 0 AS ID, '' AS BookingNo;
     END CATCH
 END";
@@ -94,21 +152,135 @@ END";
                 {
                     cmd.CommandText = @"
 CREATE OR ALTER PROCEDURE SP_UpdateBooking
-    @BookingID INT, @DeliveryDate DATE, @ReturnDate DATE, @RentDays INT,
-    @TotalRentAmount DECIMAL(18,2), @DepositAmount DECIMAL(18,2), @AdvanceAmount DECIMAL(18,2),
-    @RemainingAmount DECIMAL(18,2), @TotalAmount DECIMAL(18,2), @BookingStatus VARCHAR(50),
-    @PaymentStatus VARCHAR(50), @Notes NVARCHAR(MAX),
-    @DeliverySession VARCHAR(20) = NULL, @ReturnSession VARCHAR(20) = NULL
+    @BookingID INT,
+    @CustomerID INT = NULL,
+    @CustomerName VARCHAR(200) = NULL,
+    @ContactNo1 VARCHAR(20) = NULL,
+    @ContactNo2 VARCHAR(20) = NULL,
+    @Address NVARCHAR(500) = NULL,
+    @City VARCHAR(100) = NULL,
+    @BookingDate DATE = NULL,
+    @StartDate DATE = NULL,
+    @EndDate DATE = NULL,
+    @DeliveryDate DATE,
+    @ReturnDate DATE,
+    @DeliverySession VARCHAR(20) = NULL,
+    @ReturnSession VARCHAR(20) = NULL,
+    @RentDays INT = 0,
+    @TotalRentAmount DECIMAL(18,2) = 0,
+    @DiscountAmount DECIMAL(18,2) = 0,
+    @DepositAmount DECIMAL(18,2) = 0,
+    @AdvanceAmount DECIMAL(18,2) = 0,
+    @RemainingAmount DECIMAL(18,2) = 0,
+    @TotalAmount DECIMAL(18,2) = 0,
+    @ExtraChargePerDay DECIMAL(18,2) = 0,
+    @ExtraDays INT = 0,
+    @ExtraChargeAmount DECIMAL(18,2) = 0,
+    @BookingStatus VARCHAR(50) = 'Booked',
+    @PaymentStatus VARCHAR(50) = 'Pending',
+    @Notes NVARCHAR(MAX) = NULL,
+    @BookingDetailsJson NVARCHAR(MAX) = NULL
 AS
 BEGIN
-    UPDATE tblBookings SET
-        DeliveryDate=@DeliveryDate, ReturnDate=@ReturnDate, RentDays=@RentDays,
-        TotalRentAmount=@TotalRentAmount, DepositAmount=@DepositAmount, AdvanceAmount=@AdvanceAmount,
-        RemainingAmount=@RemainingAmount, TotalAmount=@TotalAmount,
-        BookingStatus=@BookingStatus, PaymentStatus=@PaymentStatus, Notes=@Notes,
-        DeliverySession=@DeliverySession, ReturnSession=@ReturnSession
-    WHERE BookingID=@BookingID;
-    SELECT 1 AS Success, 'Booking Updated' AS Message, @BookingID AS ID;
+    SET NOCOUNT ON;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        IF @CustomerID IS NOT NULL AND @CustomerID > 0
+        BEGIN
+            UPDATE tblCustomers SET
+                FullName = ISNULL(@CustomerName, FullName),
+                ContactNo1 = ISNULL(@ContactNo1, ContactNo1),
+                ContactNo2 = @ContactNo2,
+                Address = ISNULL(@Address, Address),
+                City = ISNULL(@City, City)
+            WHERE CustomerID = @CustomerID;
+        END
+
+        UPDATE tblBookings SET
+            CustomerID = ISNULL(@CustomerID, CustomerID),
+            BookingDate = ISNULL(@BookingDate, BookingDate),
+            StartDate = ISNULL(@StartDate, StartDate),
+            EndDate = ISNULL(@EndDate, EndDate),
+            DeliveryDate = @DeliveryDate,
+            ReturnDate = @ReturnDate,
+            DeliverySession = @DeliverySession,
+            ReturnSession = @ReturnSession,
+            RentDays = @RentDays,
+            TotalRentAmount = @TotalRentAmount,
+            DiscountAmount = @DiscountAmount,
+            DepositAmount = @DepositAmount,
+            AdvanceAmount = @AdvanceAmount,
+            RemainingAmount = @RemainingAmount,
+            TotalAmount = @TotalAmount,
+            ExtraChargePerDay = @ExtraChargePerDay,
+            ExtraDays = @ExtraDays,
+            ExtraChargeAmount = @ExtraChargeAmount,
+            BookingStatus = @BookingStatus,
+            PaymentStatus = @PaymentStatus,
+            Notes = @Notes
+        WHERE BookingID = @BookingID;
+
+        IF @BookingDetailsJson IS NOT NULL AND LEN(TRIM(@BookingDetailsJson)) > 2
+        BEGIN
+            UPDATE P SET IsAvailable = 1, CurrentBookingID = NULL, NextAvailableDate = NULL
+            FROM tblProducts P
+            INNER JOIN tblBookingDetails BD ON P.ProductID = BD.ProductID
+            WHERE BD.BookingID = @BookingID;
+
+            DELETE FROM tblBookingDetails WHERE BookingID = @BookingID;
+
+            INSERT INTO tblBookingDetails(
+                BookingID, ProductID, ProductCode, ProductName, Size, Color,
+                RentAmount, DepositAmount, DiscountPercent, FinalRentAmount,
+                IsFullSet, TopCode, TopSize, BottomCode, BottomSize
+            )
+            SELECT @BookingID,
+                COALESCE(j.ProductID, j.productID),
+                COALESCE(j.ProductCode, j.productCode),
+                COALESCE(j.ProductName, j.productName),
+                COALESCE(j.Size, j.size),
+                COALESCE(j.Color, j.color),
+                COALESCE(j.RentAmount, j.rentAmount, 0),
+                COALESCE(j.DepositAmount, j.depositAmount, 0),
+                COALESCE(j.DiscountPercent, j.discountPercent, 0),
+                COALESCE(j.FinalRentAmount, j.finalRentAmount, 0),
+                ISNULL(COALESCE(j.IsFullSet, j.isFullSet), 0),
+                COALESCE(j.TopCode, j.topCode),
+                COALESCE(j.TopSize, j.topSize),
+                COALESCE(j.BottomCode, j.bottomCode),
+                COALESCE(j.BottomSize, j.bottomSize)
+            FROM OPENJSON(@BookingDetailsJson)
+            WITH (
+                ProductID INT '$.ProductID', productID INT '$.productID',
+                ProductCode VARCHAR(50) '$.ProductCode', productCode VARCHAR(50) '$.productCode',
+                ProductName VARCHAR(200) '$.ProductName', productName VARCHAR(200) '$.productName',
+                Size VARCHAR(50) '$.Size', size VARCHAR(50) '$.size',
+                Color VARCHAR(50) '$.Color', color VARCHAR(50) '$.color',
+                RentAmount DECIMAL(18,2) '$.RentAmount', rentAmount DECIMAL(18,2) '$.rentAmount',
+                DepositAmount DECIMAL(18,2) '$.DepositAmount', depositAmount DECIMAL(18,2) '$.depositAmount',
+                DiscountPercent DECIMAL(18,2) '$.DiscountPercent', discountPercent DECIMAL(18,2) '$.discountPercent',
+                FinalRentAmount DECIMAL(18,2) '$.FinalRentAmount', finalRentAmount DECIMAL(18,2) '$.finalRentAmount',
+                IsFullSet BIT '$.IsFullSet', isFullSet BIT '$.isFullSet',
+                TopCode VARCHAR(50) '$.TopCode', topCode VARCHAR(50) '$.topCode',
+                TopSize VARCHAR(50) '$.TopSize', topSize VARCHAR(50) '$.topSize',
+                BottomCode VARCHAR(50) '$.BottomCode', bottomCode VARCHAR(50) '$.bottomCode',
+                BottomSize VARCHAR(50) '$.BottomSize', bottomSize VARCHAR(50) '$.bottomSize'
+            ) j;
+
+            UPDATE P SET IsAvailable = 0, CurrentBookingID = @BookingID, NextAvailableDate = DATEADD(DAY,1,@ReturnDate)
+            FROM tblProducts P
+            INNER JOIN tblBookingDetails BD ON P.ProductID = BD.ProductID
+            WHERE BD.BookingID = @BookingID;
+        END
+
+        COMMIT TRANSACTION;
+        SELECT 1 AS Success, 'Booking updated successfully' AS Message, @BookingID AS ID;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        SELECT 0 AS Success, ERROR_MESSAGE() AS Message, 0 AS ID;
+    END CATCH
 END";
                     cmd.ExecuteNonQuery();
                 }
@@ -123,7 +295,8 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SELECT B.BookingID, B.BookingNo, C.FullName AS CustomerName, B.BookingDate, B.DeliveryDate, B.ReturnDate,
-           B.TotalAmount, B.TotalRentAmount, B.AdvanceAmount, B.RemainingAmount, B.BookingStatus, B.PaymentStatus,
+           B.TotalAmount, B.TotalRentAmount, B.DepositAmount, B.ExtraChargePerDay, B.DamageDeductionAmount,
+           B.AdvanceAmount, B.RemainingAmount, B.BookingStatus, B.PaymentStatus,
            B.ExtraDays, B.ExtraChargeAmount, B.FinalRefundAmount, B.FinalProfitAmount, B.CompanyID,
            B.DeliverySession, B.ReturnSession
     FROM tblBookings B
@@ -144,18 +317,44 @@ END";
                 using (var cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = @"
-CREATE OR ALTER PROCEDURE SP_TodayDeliveryReport @CompanyID INT = NULL, @ReportDate DATE = NULL
+CREATE OR ALTER PROCEDURE SP_TodayDeliveryReport
+    @CompanyID INT = NULL,
+    @ReportDate DATE = NULL,
+    @BranchID INT = NULL,
+    @FromDate DATE = NULL,
+    @ToDate DATE = NULL,
+    @FilterUserID INT = NULL
 AS
 BEGIN
-    SET @ReportDate = ISNULL(@ReportDate, CAST(GETDATE() AS DATE));
-    SELECT B.BookingNo, C.FullName AS CustomerName, BD.ProductName, B.DeliveryDate,
-           B.RemainingAmount AS PendingAmount, B.PaymentStatus, B.BookingStatus AS DeliveryStatus,
-           B.DeliverySession, B.ReturnSession
+    SET NOCOUNT ON;
+    DECLARE @Start DATE = ISNULL(@FromDate, @ReportDate);
+    DECLARE @End DATE = ISNULL(@ToDate, ISNULL(@ReportDate, @FromDate));
+
+    SELECT B.BookingID, B.BookingNo, C.FullName AS CustomerName,
+           STRING_AGG(BD.ProductCode, ', ') AS ProductCode,
+           STRING_AGG(BD.ProductName, ', ') AS ProductName,
+           B.DeliveryDate,
+           B.DepositAmount,
+           B.TotalRentAmount,
+           B.AdvanceAmount,
+           B.RemainingAmount AS PendingAmount,
+           B.PaymentStatus,
+           B.BookingStatus AS DeliveryStatus,
+           B.DeliverySession,
+           B.ReturnSession
     FROM tblBookings B
     INNER JOIN tblCustomers C ON B.CustomerID = C.CustomerID
-    INNER JOIN tblBookingDetails BD ON B.BookingID = BD.BookingID
-    WHERE B.IsDeleted=0 AND CAST(B.DeliveryDate AS DATE)=@ReportDate
-      AND (@CompanyID IS NULL OR B.CompanyID=@CompanyID);
+    LEFT JOIN tblBookingDetails BD ON B.BookingID = BD.BookingID
+    WHERE B.IsDeleted = 0
+      AND (@Start IS NULL OR CAST(B.DeliveryDate AS DATE) >= @Start)
+      AND (@End IS NULL OR CAST(B.DeliveryDate AS DATE) <= @End)
+      AND (@CompanyID IS NULL OR @CompanyID = 0 OR B.CompanyID = @CompanyID)
+      AND (@BranchID IS NULL OR @BranchID = 0 OR B.BranchID = @BranchID)
+      AND (@FilterUserID IS NULL OR @FilterUserID = 0 OR B.BookingCreatedBy = @FilterUserID)
+    GROUP BY B.BookingID, B.BookingNo, C.FullName, B.DeliveryDate, B.DepositAmount,
+             B.TotalRentAmount, B.AdvanceAmount, B.RemainingAmount, B.PaymentStatus,
+             B.BookingStatus, B.DeliverySession, B.ReturnSession
+    ORDER BY B.DeliveryDate ASC, B.BookingNo;
 END";
                     cmd.ExecuteNonQuery();
                 }
@@ -163,18 +362,48 @@ END";
                 using (var cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = @"
-CREATE OR ALTER PROCEDURE SP_TodayReturnReport @CompanyID INT = NULL, @ReportDate DATE = NULL
+CREATE OR ALTER PROCEDURE SP_TodayReturnReport
+    @CompanyID INT = NULL,
+    @ReportDate DATE = NULL,
+    @BranchID INT = NULL,
+    @FromDate DATE = NULL,
+    @ToDate DATE = NULL,
+    @FilterUserID INT = NULL
 AS
 BEGIN
-    SET @ReportDate = ISNULL(@ReportDate, CAST(GETDATE() AS DATE));
-    SELECT B.BookingNo, C.FullName AS CustomerName, BD.ProductName, B.ReturnDate,
-           B.ExtraDays, B.ExtraChargeAmount, B.FinalRefundAmount, B.FinalProfitAmount,
-           B.DeliverySession, B.ReturnSession
+    SET NOCOUNT ON;
+    DECLARE @Start DATE = ISNULL(@FromDate, @ReportDate);
+    DECLARE @End DATE = ISNULL(@ToDate, ISNULL(@ReportDate, @FromDate));
+
+    SELECT B.BookingID, B.BookingNo, C.FullName AS CustomerName,
+           STRING_AGG(BD.ProductCode, ', ') AS ProductCode,
+           STRING_AGG(BD.ProductName, ', ') AS ProductName,
+           B.ReturnDate,
+           B.DepositAmount,
+           B.ExtraChargePerDay,
+           B.BookingStatus,
+           B.ExtraDays,
+           B.ExtraChargeAmount,
+           B.DamageDeductionAmount,
+           B.FinalRefundAmount,
+           B.FinalProfitAmount,
+           B.DeliverySession,
+           B.ReturnSession,
+           B.ActualReturnDate
     FROM tblBookings B
     INNER JOIN tblCustomers C ON B.CustomerID = C.CustomerID
-    INNER JOIN tblBookingDetails BD ON B.BookingID = BD.BookingID
-    WHERE B.IsDeleted=0 AND CAST(B.ReturnDate AS DATE)=@ReportDate
-      AND (@CompanyID IS NULL OR B.CompanyID=@CompanyID);
+    LEFT JOIN tblBookingDetails BD ON B.BookingID = BD.BookingID
+    WHERE B.IsDeleted = 0
+      AND (@Start IS NULL OR CAST(B.ReturnDate AS DATE) >= @Start)
+      AND (@End IS NULL OR CAST(B.ReturnDate AS DATE) <= @End)
+      AND (@CompanyID IS NULL OR @CompanyID = 0 OR B.CompanyID = @CompanyID)
+      AND (@BranchID IS NULL OR @BranchID = 0 OR B.BranchID = @BranchID)
+      AND (@FilterUserID IS NULL OR @FilterUserID = 0 OR B.BookingCreatedBy = @FilterUserID)
+    GROUP BY B.BookingID, B.BookingNo, C.FullName, B.ReturnDate, B.DepositAmount,
+             B.ExtraChargePerDay, B.BookingStatus, B.ExtraDays, B.ExtraChargeAmount,
+             B.DamageDeductionAmount, B.FinalRefundAmount, B.FinalProfitAmount,
+             B.DeliverySession, B.ReturnSession, B.ActualReturnDate
+    ORDER BY B.ReturnDate ASC, B.BookingNo;
 END";
                     cmd.ExecuteNonQuery();
                 }
@@ -307,22 +536,40 @@ END";
         {
             var deliveryDate = CleanDate(model.DeliveryDate) ?? DateTime.Today;
             var returnDate = CleanDate(model.ReturnDate) ?? deliveryDate.AddDays(1);
+            var bookingDate = CleanDate(model.BookingDate) ?? DateTime.Today;
+            var startDate = CleanDate(model.StartDate) ?? deliveryDate;
+            var endDate = CleanDate(model.EndDate) ?? returnDate;
 
             var p = new DynamicParameters();
             p.Add("BookingID", model.BookingID);
+            p.Add("CustomerID", model.CustomerID);
+            p.Add("CustomerName", model.CustomerName);
+            p.Add("ContactNo1", model.ContactNo1);
+            p.Add("ContactNo2", model.ContactNo2);
+            p.Add("Address", model.Address);
+            p.Add("City", model.City);
+            p.Add("BookingDate", bookingDate.Date);
+            p.Add("StartDate", startDate.Date);
+            p.Add("EndDate", endDate.Date);
             p.Add("DeliveryDate", deliveryDate.Date);
             p.Add("ReturnDate", returnDate.Date);
+            p.Add("DeliverySession", model.DeliverySession);
+            p.Add("ReturnSession", model.ReturnSession);
             p.Add("RentDays", model.RentDays);
             p.Add("TotalRentAmount", model.TotalRentAmount);
+            p.Add("DiscountAmount", model.DiscountAmount);
             p.Add("DepositAmount", model.DepositAmount);
             p.Add("AdvanceAmount", model.AdvanceAmount);
             p.Add("RemainingAmount", model.RemainingAmount);
             p.Add("TotalAmount", model.TotalAmount);
+            p.Add("ExtraChargePerDay", model.ExtraChargePerDay);
+            p.Add("ExtraDays", model.ExtraDays);
+            p.Add("ExtraChargeAmount", model.ExtraChargeAmount);
             p.Add("BookingStatus", model.BookingStatus);
             p.Add("PaymentStatus", model.PaymentStatus);
-            p.Add("DeliverySession", model.DeliverySession);
-            p.Add("ReturnSession", model.ReturnSession);
             p.Add("Notes", model.Notes);
+            p.Add("BookingDetailsJson", model.Items?.Count > 0 ? JsonSerializer.Serialize(model.Items, SqlJsonOptions) : null);
+
             var response = await BaseDataProvider.QuerySingleAsync<SpResponse>("SP_UpdateBooking", p);
             result.Success = response?.Success == 1;
             result.Message = response?.Message ?? "Update failed";

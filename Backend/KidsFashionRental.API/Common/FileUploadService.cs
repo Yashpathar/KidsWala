@@ -9,16 +9,16 @@ public interface IFileUploadService
 public class FileUploadService : IFileUploadService
 {
     private readonly IWebHostEnvironment _env;
-    private readonly string[] _imageExtensions = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
+    private readonly string[] _imageExtensions = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg", ".avif", ".heic", ".heif"];
     private readonly string[] _docExtensions = [".pdf", ".doc", ".docx", ".xls", ".xlsx"];
 
     public FileUploadService(IWebHostEnvironment env) => _env = env;
 
     public async Task<ApiResult> UploadImageAsync(IFormFile file)
-        => await SaveFileAsync(file, "uploads/images", _imageExtensions, 5);
+        => await SaveFileAsync(file, "uploads/images", _imageExtensions, 100);
 
     public async Task<ApiResult> UploadDocumentAsync(IFormFile file)
-        => await SaveFileAsync(file, "uploads/documents", _docExtensions, 10);
+        => await SaveFileAsync(file, "uploads/documents", _docExtensions, 100);
 
     private async Task<ApiResult> SaveFileAsync(IFormFile file, string folder, string[] allowedExt, int maxMb)
     {

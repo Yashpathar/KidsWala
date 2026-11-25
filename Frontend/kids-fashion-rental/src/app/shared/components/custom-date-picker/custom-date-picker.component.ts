@@ -35,11 +35,11 @@ interface CalendarDay {
         [class.disabled]="disabled"
         (click)="onTriggerClick($event)"
       >
-        <span>
-          <i class="bi bi-calendar-event me-2 text-gold"></i>
-          {{ (value | date:'dd-MM-yyyy') || placeholder || 'Select Date' }}
-        </span>
-        <i class="bi bi-calendar3 icon-btn"></i>
+        <div class="date-display-box">
+          <i class="bi bi-calendar3 date-icon-lead text-gold"></i>
+          <span class="date-text">{{ displayDate || placeholder || 'Select Date' }}</span>
+        </div>
+        <i class="bi bi-chevron-down date-icon-tail" [class.rotated]="isOpen"></i>
       </div>
 
       @if (isOpen) {
@@ -80,7 +80,7 @@ interface CalendarDay {
 })
 export class CustomDatePickerComponent implements ControlValueAccessor, OnInit, OnDestroy {
   @Input() label = '';
-  @Input() placeholder = 'Select Date';
+  @Input() placeholder = 'DD-MM-YYYY';
   @Input() disabled = false;
   @Input() dropUp = false;
 
@@ -120,8 +120,46 @@ export class CustomDatePickerComponent implements ControlValueAccessor, OnInit, 
     }
   }
 
+  get displayDate(): string {
+    if (!this.value) return '';
+    const str = String(this.value).trim();
+    const ymd = str.match(/^(\d{4})[-/](\d{2})[-/](\d{2})/);
+    if (ymd) {
+      return `${ymd[3]}-${ymd[2]}-${ymd[1]}`;
+    }
+    const dmy = str.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+    if (dmy) {
+      return `${dmy[1]}-${dmy[2]}-${dmy[3]}`;
+    }
+    try {
+      const d = new Date(str);
+      if (!isNaN(d.getTime())) {
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const yyyy = d.getFullYear();
+        return `${dd}-${mm}-${yyyy}`;
+      }
+    } catch {}
+    return str;
+  }
+
   writeValue(val: string): void {
-    this.value = val || '';
+    if (val) {
+      const str = String(val).trim();
+      const ymd = str.match(/^(\d{4})[-/](\d{2})[-/](\d{2})/);
+      if (ymd) {
+        this.value = `${ymd[1]}-${ymd[2]}-${ymd[3]}`;
+      } else {
+        const dmy = str.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
+        if (dmy) {
+          this.value = `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+        } else {
+          this.value = str;
+        }
+      }
+    } else {
+      this.value = '';
+    }
     if (this.isOpen) {
       this.buildCalendarGrid();
     }
@@ -144,7 +182,16 @@ export class CustomDatePickerComponent implements ControlValueAccessor, OnInit, 
     const willOpen = !this.isOpen;
     if (willOpen) {
       this.datePickerService.registerOpen(this);
-      this.calendarCurrentMonth = this.value ? new Date(this.value) : new Date();
+      if (this.value) {
+        const parts = this.value.split('-');
+        if (parts.length === 3) {
+          this.calendarCurrentMonth = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+        } else {
+          this.calendarCurrentMonth = new Date();
+        }
+      } else {
+        this.calendarCurrentMonth = new Date();
+      }
       this.buildCalendarGrid();
     } else {
       this.onTouched();

@@ -1334,85 +1334,8 @@
   }
 }
 
-/* Custom Date Trigger Control */
-.custom-date-trigger {
-  width: 100%;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 9px;
-  background: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  cursor: pointer;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--secondary);
-  transition: all 0.2s ease;
-  user-select: none;
-
-  .text-gold {
-    color: var(--primary);
-  }
-
-  .icon-btn {
-    color: #94a3b8;
-    font-size: 0.95rem;
-    transition: color 0.2s ease;
-  }
-
-  &:hover {
-    border-color: var(--primary);
-    background: #fffdfa;
-    .icon-btn {
-      color: var(--primary);
-    }
-  }
-}
-
 .pos-rel {
   position: relative;
-}
-
-/* Custom Date Trigger Control */
-.custom-date-trigger {
-  width: 100%;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 9px;
-  background: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  cursor: pointer;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--secondary);
-  transition: all 0.2s ease;
-  user-select: none;
-
-  &.active {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(220, 151, 80, 0.18);
-  }
-
-  .text-gold {
-    color: var(--primary);
-  }
-
-  .icon-btn {
-    color: #94a3b8;
-    font-size: 0.95rem;
-    transition: color 0.2s ease;
-  }
-
-  &:hover {
-    border-color: var(--primary);
-    background: #fffdfa;
-    .icon-btn {
-      color: var(--primary);
-    }
-  }
 }
 
 /* Custom Gold & Navy Inline Calendar Dropdown Popover */

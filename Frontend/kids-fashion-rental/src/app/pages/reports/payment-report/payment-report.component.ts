@@ -14,13 +14,15 @@ import { CustomDatePickerComponent } from '../../../shared/components/custom-dat
     <div class="page-header flex-between">
       <div><h2>Payment Report</h2><p class="breadcrumb">REPORTS / <strong>Payment Report</strong></p></div>
       <div class="actions no-print">
-        <div class="date-group" style="min-width: 140px;">
+        <div class="date-group" style="min-width: 165px;">
           <app-custom-datepicker label="From:" [(ngModel)]="fromDate" (dateChange)="load()"></app-custom-datepicker>
         </div>
-        <div class="date-group" style="min-width: 140px;">
+        <div class="date-group" style="min-width: 165px;">
           <app-custom-datepicker label="To:" [(ngModel)]="toDate" (dateChange)="load()"></app-custom-datepicker>
         </div>
         <button type="button" class="btn-primary" (click)="load()" [disabled]="loading">Refresh</button>
+        <button type="button" class="btn-outline" (click)="setToday()">Today</button>
+        <button type="button" class="btn-outline" (click)="clearDates()">All Dates</button>
         <button type="button" class="btn-outline" (click)="print()">Print</button>
       </div>
     </div>
@@ -71,12 +73,25 @@ export class PaymentReportComponent implements OnInit {
 
   ngOnInit() { this.load(); }
 
+  setToday() {
+    const today = new Date().toISOString().substring(0, 10);
+    this.fromDate = today;
+    this.toDate = today;
+    this.load();
+  }
+
+  clearDates() {
+    this.fromDate = '';
+    this.toDate = '';
+    this.load();
+  }
+
   load() {
     this.loading = true;
     this.api.get<unknown>('/report/payments', {
       companyId: this.auth.currentUser()?.companyID,
-      fromDate: this.fromDate,
-      toDate: this.toDate
+      fromDate: this.fromDate || undefined,
+      toDate: this.toDate || undefined
     }).subscribe({
       next: r => {
         this.loading = false;

@@ -51,8 +51,9 @@ export class AddProductComponent implements OnInit {
   uploadingImage: boolean = false;
   showImageLightbox: boolean = false;
 
-  applyImageToGroup: boolean = false;
+  applyImageToGroup: boolean = true;
   applyPriceToGroup: boolean = false;
+  syncingGroupImage: boolean = false;
 
   form: any = {};
   selectedSizeIds: number[] = [];
@@ -380,7 +381,15 @@ export class AddProductComponent implements OnInit {
           } else {
             this.form.productImage = res.data;
           }
-          this.showMsg('Image uploaded successfully', 'success');
+          if (this.isEditMode) {
+            this.applyImageToGroup = true;
+          }
+          const groupCode = this.getGroupCode(this.form.productCode);
+          if (this.isEditMode && groupCode) {
+            this.showMsg(`Image uploaded successfully! (Will sync to all size variants of ${groupCode} on save)`, 'success');
+          } else {
+            this.showMsg('Image uploaded successfully', 'success');
+          }
         } else {
           this.showMsg(res.message || 'Image upload failed', 'error');
         }
@@ -391,6 +400,85 @@ export class AddProductComponent implements OnInit {
       }
     });
     input.value = '';
+  }
+
+  syncImageToAllSizesNow() {
+    const img = (this.addTab === 'batch' && !this.isEditMode) ? this.batchForm.productImage : this.form.productImage;
+    if (!img) {
+      this.showMsg('Please upload an image first.', 'error');
+      return;
+    }
+    const groupCode = this.getGroupCode(this.form.productCode);
+    if (!groupCode) {
+      this.showMsg('No product group code found.', 'error');
+      return;
+    }
+
+    const cid = this.form.companyID || 1;
+    this.syncingGroupImage = true;
+    this.productApi.list(cid).subscribe({
+      next: res => {
+        if (res.success && Array.isArray(res.data)) {
+          const siblings = asArray(res.data).filter(p => {
+            const code = p.productCode || p.ProductCode || '';
+            return this.getGroupCode(code) === groupCode;
+          });
+
+          if (!siblings.length) {
+            this.syncingGroupImage = false;
+            this.showMsg(`No size variants found for ${groupCode}.`, 'error');
+            return;
+          }
+
+          const syncReqs = siblings.map(sib => {
+            const sibPayload = {
+              productID: pickId(sib, 'productID', 'ProductID'),
+              companyID: sib.companyID ?? sib.CompanyID ?? cid,
+              branchID: sib.branchID ?? sib.BranchID ?? this.form.branchID,
+              productCode: sib.productCode ?? sib.ProductCode,
+              productName: sib.productName ?? sib.ProductName,
+              categoryID: sib.categoryID ?? sib.CategoryID,
+              sizeID: sib.sizeID ?? sib.SizeID,
+              colorID: sib.colorID ?? sib.ColorID,
+              ageGroup: sib.ageGroup ?? sib.AgeGroup ?? '',
+              rentAmount: Number(sib.rentAmount ?? sib.RentAmount ?? 0),
+              depositAmount: Number(sib.depositAmount ?? sib.DepositAmount ?? 0),
+              discountPercent: Number(sib.discountPercent ?? sib.DiscountPercent ?? 0),
+              standardRentalDays: Number(sib.standardRentalDays ?? sib.StandardRentalDays ?? 4),
+              extraChargePerDay: Number(sib.extraChargePerDay ?? sib.ExtraChargePerDay ?? 150),
+              availableQuantity: sib.availableQuantity ?? sib.AvailableQuantity ?? 1,
+              description: sib.description ?? sib.Description ?? '',
+              productImage: img,
+              isAvailable: sib.isAvailable !== false && sib.isAvailable !== 0,
+              isFullSet: !!(sib.isFullSet ?? sib.IsFullSet),
+              topCode: sib.topCode ?? sib.TopCode ?? '',
+              topSize: sib.topSize ?? sib.TopSize ?? '',
+              bottomCode: sib.bottomCode ?? sib.BottomCode ?? '',
+              bottomSize: sib.bottomSize ?? sib.BottomSize ?? ''
+            };
+            return this.productApi.update(sibPayload);
+          });
+
+          forkJoin(syncReqs).subscribe({
+            next: () => {
+              this.syncingGroupImage = false;
+              this.showMsg(`Image successfully updated and synced to all ${siblings.length} size variants of ${groupCode}!`, 'success');
+            },
+            error: () => {
+              this.syncingGroupImage = false;
+              this.showMsg('Failed to sync image to other size variants.', 'error');
+            }
+          });
+        } else {
+          this.syncingGroupImage = false;
+          this.showMsg('Failed to fetch size variants.', 'error');
+        }
+      },
+      error: () => {
+        this.syncingGroupImage = false;
+        this.showMsg('Server error while syncing image.', 'error');
+      }
+    });
   }
 
   removeImage() {

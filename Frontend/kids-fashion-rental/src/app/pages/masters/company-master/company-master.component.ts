@@ -5,6 +5,7 @@ import { ApiService } from '../../../core/services/api.service';
 import { AlertService } from '../../../core/services/alert.service';
 import { asArray, pickId } from '../../../core/models/api.models';
 import { environment } from '../../../../environments/environment';
+import { compressImageFile } from '../../../core/utils/image.utils';
 
 @Component({
   selector: 'app-company-master',
@@ -60,10 +61,11 @@ export class CompanyMasterComponent implements OnInit {
     this.showModal = true;
   }
 
-  onLogoSelected(event: Event) {
+  async onLogoSelected(event: Event) {
     const input = event.target as HTMLInputElement;
     if (!input.files?.length) return;
-    this.api.uploadFile<any>('/upload/image', input.files[0]).subscribe(res => {
+    const file = await compressImageFile(input.files[0]);
+    this.api.uploadFile<any>('/upload/image', file).subscribe(res => {
       if (res.success) {
         this.form.logoImage = res.data;
         this.alert.toastSuccess('Logo uploaded successfully');

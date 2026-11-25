@@ -57,6 +57,10 @@ export class ReturnReportComponent implements OnInit {
   productDetailsLoading = false;
   flowSaving = false;
   returnDate = '';
+  search = '';
+  statusFilter: 'all' | 'pending' | 'completed' = 'all';
+  showPolicyGuide = false;
+
   scheduledReturnDate = '';
   refundAmount = 0;
   lateCharge = 0;
@@ -74,6 +78,19 @@ export class ReturnReportComponent implements OnInit {
     this.returnDate = this.today();
   }
 
+  setToday() {
+    const today = new Date().toISOString().substring(0, 10);
+    this.fromDate = today;
+    this.toDate = today;
+    this.load();
+  }
+
+  clearDates() {
+    this.fromDate = '';
+    this.toDate = '';
+    this.load();
+  }
+
   get pendingCount(): number {
     return this.rows.filter(r => this.canProcess(r)).length;
   }
@@ -83,15 +100,82 @@ export class ReturnReportComponent implements OnInit {
   }
 
   get pendingDepositTotal(): number {
-    return this.rows.filter(r => this.canProcess(r)).reduce((s, r) => s + r.depositAmount, 0);
+    return this.rows.filter(r => this.canProcess(r)).reduce((s, r) => s + (r.depositAmount || 0), 0);
+  }
+
+  get totalDepositHeld(): number {
+    return this.rows.reduce((s, r) => s + (r.depositAmount || 0), 0);
+  }
+
+  get totalRefundAmount(): number {
+    return this.rows.reduce((s, r) => s + (r.finalRefundAmount || 0), 0);
+  }
+
+  get totalLateCharges(): number {
+    return this.rows.reduce((s, r) => s + (r.extraChargeAmount || 0), 0);
+  }
+
+  get totalDamageDeductions(): number {
+    return this.rows.reduce((s, r) => s + (r.damageDeductionAmount || 0), 0);
+  }
+
+  get totalProfitAmount(): number {
+    return this.rows.reduce((s, r) => s + (r.finalProfitAmount || 0), 0);
+  }
+
+  get filteredRows(): ReturnReportRow[] {
+    let list = this.rows;
+    if (this.statusFilter === 'pending') {
+      list = list.filter(r => this.canProcess(r));
+    } else if (this.statusFilter === 'completed') {
+      list = list.filter(r => !this.canProcess(r));
+    }
+    if (this.search?.trim()) {
+      const q = this.search.toLowerCase().trim();
+      list = list.filter(r =>
+        (r.bookingNo && r.bookingNo.toLowerCase().includes(q)) ||
+        (r.customerName && r.customerName.toLowerCase().includes(q)) ||
+        (r.productCode && r.productCode.toLowerCase().includes(q)) ||
+        (r.productName && r.productName.toLowerCase().includes(q))
+      );
+    }
+    return list;
+  }
+
+  setStatusFilter(filter: 'all' | 'pending' | 'completed') {
+    this.statusFilter = filter;
+  }
+
+  clearSearch() {
+    this.search = '';
+  }
+
+  togglePolicyGuide() {
+    this.showPolicyGuide = !this.showPolicyGuide;
+  }
+
+  isOverdue(returnDateStr?: string, status?: string): boolean {
+    if (status !== 'Delivered' || !returnDateStr) return false;
+    const returnDate = new Date(returnDateStr.substring(0, 10));
+    const today = new Date(this.today());
+    return returnDate < today;
+  }
+
+  getOverdueDays(returnDateStr?: string): number {
+    if (!returnDateStr) return 0;
+    const returnDate = new Date(returnDateStr.substring(0, 10));
+    const today = new Date(this.today());
+    const diffTime = today.getTime() - returnDate.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays > 0 ? diffDays : 0;
   }
 
   load() {
     this.loading = true;
     this.api.get<unknown>('/report/today-return', {
       companyId: this.auth.currentUser()?.companyID,
-      fromDate: this.fromDate,
-      toDate: this.toDate
+      fromDate: this.fromDate || undefined,
+      toDate: this.toDate || undefined
     }).subscribe({
       next: r => {
         this.loading = false;

@@ -97,6 +97,7 @@ export const routes: Routes = [
       { path: 'masters/user', canActivate: [menuGuard('user')], loadComponent: () => import('./pages/masters/user-master/user-master.component').then(m => m.UserMasterComponent) },
       { path: 'masters/role-rights', canActivate: [menuGuard('roleRights')], loadComponent: () => import('./pages/masters/role-rights/role-rights.component').then(m => m.RoleRightsComponent) },
       { path: 'booking/add', canActivate: [menuGuard('bookingAdd')], loadComponent: () => import('./pages/booking/add-booking/add-booking.component').then(m => m.AddBookingComponent) },
+      { path: 'booking/edit/:id', canActivate: [menuGuard('bookingList')], loadComponent: () => import('./pages/booking/add-booking/add-booking.component').then(m => m.AddBookingComponent) },
       { path: 'booking/list', canActivate: [menuGuard('bookingList')], loadComponent: () => import('./pages/booking/booking-list/booking-list.component').then(m => m.BookingListComponent) },
       { path: 'booking/availability-check', loadComponent: () => import('./pages/booking/availability-check/availability-check.component').then(m => m.AvailabilityCheckComponent) },
       { path: 'reports', canActivate: [menuGuard('reportBooking')], loadComponent: () => import('./pages/reports/reports-hub/reports-hub.component').then(m => m.ReportsHubComponent) },

@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Subject, debounceTime, distinctUntilChanged, takeUntil } from 'rxjs';
 import { ApiService } from '../../../core/services/api.service';
@@ -13,8 +13,10 @@ import {
   BookingItem,
   Product,
   asArray,
+  asRecord,
   extractErrorMessage,
   normalizeRow,
+  normalizeRows,
   parseAvailability,
   pickField,
   pickId
@@ -36,11 +38,18 @@ export class AddBookingComponent implements OnInit, OnDestroy {
   private productApi = inject(ProductApiService);
   private sizeApi = inject(SizeApiService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private alert = inject(AlertService);
   private destroy$ = new Subject<void>();
   private productSearch$ = new Subject<string>();
   private mobileLookup$ = new Subject<string>();
   auth = inject(AuthService);
+
+  isEditMode = false;
+  editBookingId: number | null = null;
+  bookingNo = '';
+  bookingCreatedByName = '';
+  loadingBooking = false;
 
   customerFound = false;
   showNewCustomer = false;
@@ -127,7 +136,14 @@ export class AddBookingComponent implements OnInit, OnDestroy {
       if (mobile.length === 10) this.lookupCustomerByPhone(mobile);
     });
 
-    this.recalcAdvance();
+    const routeId = this.route.snapshot.paramMap.get('id');
+    if (routeId) {
+      this.isEditMode = true;
+      this.editBookingId = Number(routeId);
+      this.loadBookingForEdit(this.editBookingId);
+    } else {
+      this.recalcAdvance();
+    }
   }
 
   ngOnDestroy() {
@@ -259,7 +275,11 @@ export class AddBookingComponent implements OnInit, OnDestroy {
     const d = this.bookingForm.value.deliveryDate;
     const r = this.bookingForm.value.returnDate;
     if (!d || !r) return 0;
-    return Math.max(1, Math.ceil((new Date(r).getTime() - new Date(d).getTime()) / 86400000) + 1);
+    const date1 = new Date(d + 'T00:00:00');
+    const date2 = new Date(r + 'T00:00:00');
+    const diffTime = date2.getTime() - date1.getTime();
+    const diffDays = Math.round(diffTime / 86400000);
+    return Math.max(1, diffDays + 1);
   }
 
   setDeliverySession(session: 'Day' | 'Night') {
@@ -425,11 +445,15 @@ export class AddBookingComponent implements OnInit, OnDestroy {
   checkAvailability() {
     if (!this.selectedProduct) return;
     const { deliveryDate, returnDate } = this.bookingForm.value;
-    this.api.get<AvailabilityResult>('/booking/check-availability', {
+    const params: any = {
       productCode: this.selectedProduct.productCode,
       deliveryDate,
       returnDate
-    }).subscribe(r => {
+    };
+    if (this.isEditMode && this.editBookingId) {
+      params.excludeBookingID = this.editBookingId;
+    }
+    this.api.get<AvailabilityResult>('/booking/check-availability', params).subscribe(r => {
       this.availability = parseAvailability(r.data) ?? {
         success: 0,
         message: r.message || 'Could not check availability'
@@ -519,6 +543,98 @@ export class AddBookingComponent implements OnInit, OnDestroy {
     }
 
     this.saving = true;
+
+    // Handle Edit Booking Mode
+    if (this.isEditMode && this.editBookingId) {
+      const doUpdateBooking = (customerId: number) => {
+        const b = this.bookingForm.value;
+        const c = this.calc;
+        const cf = this.customerForm.value;
+        const updatePayload = {
+          bookingID: this.editBookingId,
+          customerID: customerId,
+          customerName: cf.fullName,
+          contactNo1: cf.contactNo1,
+          contactNo2: cf.contactNo2,
+          address: cf.address,
+          city: cf.city,
+          bookingDate: b.bookingDate,
+          startDate: b.deliveryDate,
+          endDate: b.returnDate,
+          deliveryDate: b.deliveryDate,
+          returnDate: b.returnDate,
+          deliverySession: b.deliverySession || 'Day',
+          returnSession: b.returnSession || 'Day',
+          rentDays: this.rentDays,
+          totalRentAmount: c.rentWithExtra,
+          discountAmount: c.discountAmt,
+          depositAmount: c.totalDeposit,
+          advanceAmount: c.advance,
+          remainingAmount: c.dueAtDelivery,
+          totalAmount: c.grandTotal,
+          extraChargePerDay: this.effectiveExtraChargePerDay,
+          extraDays: this.extraDays,
+          extraChargeAmount: c.extraCharge,
+          bookingStatus: b.bookingStatus || 'Booked',
+          paymentStatus: b.paymentStatus || 'Partial',
+          notes: cf.notes || b.notes,
+          items: this.items
+        };
+
+        this.api.put<{ success?: boolean; message?: string }>('/booking', updatePayload).subscribe({
+          next: r => {
+            if (r.success) {
+              this.afterSave(r.message || 'Booking updated successfully');
+            } else {
+              this.saving = false;
+              this.showMsg(r.message?.trim() || extractErrorMessage(r.data) || 'Update failed', 'error');
+            }
+          },
+          error: () => {
+            this.saving = false;
+            this.showMsg('Update request failed', 'error');
+          }
+        });
+      };
+
+      const existingId = Number(this.customerForm.value.customerID);
+      if (existingId) {
+        doUpdateBooking(existingId);
+      } else {
+        const cf = this.customerForm.value;
+        this.api.post<{ id?: number }>('/master/customers', {
+          companyID: user.companyID || 1,
+          fullName: cf.fullName,
+          contactNo1: cf.contactNo1,
+          contactNo2: cf.contactNo2,
+          address: cf.address,
+          city: cf.city,
+          notes: cf.notes
+        }).subscribe({
+          next: cr => {
+            if (!cr.success) {
+              this.saving = false;
+              this.showMsg(cr.message || 'Could not create customer', 'error');
+              return;
+            }
+            const newId = pickId(cr.data, 'id', 'ID', 'customerID', 'CustomerID');
+            if (!newId) {
+              this.saving = false;
+              this.showMsg('Customer saved but ID missing', 'error');
+              return;
+            }
+            this.customerForm.patchValue({ customerID: newId }, { emitEvent: false });
+            doUpdateBooking(newId);
+          },
+          error: () => {
+            this.saving = false;
+            this.showMsg('Customer save failed', 'error');
+          }
+        });
+      }
+      return;
+    }
+
     const saveBookingData = (customerId: number) => {
     const b = this.bookingForm.value;
     const c = this.calc;
@@ -620,9 +736,144 @@ export class AddBookingComponent implements OnInit, OnDestroy {
     });
   }
 
+  loadBookingForEdit(id: number) {
+    this.loadingBooking = true;
+    this.api.get<any>(`/booking/${id}`).subscribe({
+      next: r => {
+        this.loadingBooking = false;
+        if (!r.success || !r.data) {
+          this.showMsg('Booking not found', 'error');
+          return;
+        }
+        const d = asRecord(r.data);
+        const header = normalizeRow(d['header'] ?? d['Header']);
+        const items = normalizeRows(d['items'] ?? d['Items']);
+        const payments = normalizeRows(d['payments'] ?? d['Payments']);
+
+        this.bookingNo = String(pickField<string>(header, 'bookingNo', 'BookingNo') ?? '');
+        this.bookingCreatedByName = String(pickField<string>(header, 'createdByName', 'CreatedByName') ?? '');
+
+        // Customer details
+        const customerId = pickId(header, 'customerID', 'CustomerID');
+        this.customerFound = true;
+        this.showNewCustomer = false;
+        this.customerForm.patchValue({
+          customerID: customerId,
+          fullName: String(pickField<string>(header, 'customerName', 'CustomerName', 'fullName', 'FullName') ?? ''),
+          contactNo1: this.normalizeMobile(String(pickField<string>(header, 'contactNo1', 'ContactNo1') ?? '')),
+          contactNo2: String(pickField<string>(header, 'contactNo2', 'ContactNo2') ?? ''),
+          address: String(pickField<string>(header, 'address', 'Address') ?? ''),
+          city: String(pickField<string>(header, 'city', 'City') ?? 'Ahmedabad'),
+          notes: String(pickField<string>(header, 'customerNotes', 'notes', 'Notes') ?? '')
+        }, { emitEvent: false });
+
+        // Dates & Sessions
+        const bDate = this.formatDateForInput(pickField<string>(header, 'bookingDate', 'BookingDate'));
+        const dDate = this.formatDateForInput(pickField<string>(header, 'deliveryDate', 'DeliveryDate', 'startDate', 'StartDate'));
+        const rDate = this.formatDateForInput(pickField<string>(header, 'returnDate', 'ReturnDate', 'endDate', 'EndDate'));
+        const dSess = String(pickField<string>(header, 'deliverySession', 'DeliverySession') ?? 'Day');
+        const rSess = String(pickField<string>(header, 'returnSession', 'ReturnSession') ?? 'Day');
+        const bStatus = String(pickField<string>(header, 'bookingStatus', 'BookingStatus') ?? 'Booked');
+        const pStatus = String(pickField<string>(header, 'paymentStatus', 'PaymentStatus') ?? 'Partial');
+
+        this.bookingForm.patchValue({
+          bookingDate: bDate || this.today(),
+          deliveryDate: dDate || this.today(),
+          deliverySession: dSess,
+          returnDate: rDate || this.addDays(4),
+          returnSession: rSess,
+          bookingStatus: bStatus,
+          paymentStatus: pStatus,
+          notes: String(pickField<string>(header, 'notes', 'Notes') ?? '')
+        }, { emitEvent: false });
+
+        // Items
+        this.items = items.map(it => {
+          const row = normalizeRow(it);
+          const isFull = !!(pickField(row, 'isFullSet', 'IsFullSet') ?? false);
+          const topC = String(pickField<string>(row, 'topCode', 'TopCode') ?? '');
+          const topS = String(pickField<string>(row, 'topSize', 'TopSize') ?? '');
+          const botC = String(pickField<string>(row, 'bottomCode', 'BottomCode') ?? '');
+          const botS = String(pickField<string>(row, 'bottomSize', 'BottomSize') ?? '');
+          const baseSize = String(pickField<string>(row, 'size', 'Size') ?? '');
+
+          let displaySize = baseSize;
+          if (isFull || topC || botC) {
+            displaySize = `Blazer: ${topS || baseSize || '-'} (${topC}) | Pant: ${botS || baseSize || '-'} (${botC})`;
+          }
+
+          return {
+            productID: pickId(row, 'productID', 'ProductID'),
+            productCode: String(pickField<string>(row, 'productCode', 'ProductCode') ?? ''),
+            productName: String(pickField<string>(row, 'productName', 'ProductName') ?? ''),
+            size: displaySize,
+            color: String(pickField<string>(row, 'color', 'Color') ?? ''),
+            rentAmount: Number(pickField(row, 'rentAmount', 'RentAmount') ?? 0),
+            depositAmount: Number(pickField(row, 'depositAmount', 'DepositAmount') ?? 0),
+            discountPercent: Number(pickField(row, 'discountPercent', 'DiscountPercent') ?? 0),
+            finalRentAmount: Number(pickField(row, 'finalRentAmount', 'FinalRentAmount') ?? 0),
+            productImage: String(pickField<string>(row, 'productImage', 'ProductImage') ?? ''),
+            isFullSet: isFull,
+            topCode: topC,
+            topSize: topS || baseSize,
+            bottomCode: botC,
+            bottomSize: botS || baseSize
+          };
+        });
+
+        // Extra charge per day & Advance
+        this.extraChargePerDay = Number(pickField(header, 'extraChargePerDay', 'ExtraChargePerDay') ?? 150);
+        this.advanceAmount = Number(pickField(header, 'advanceAmount', 'AdvanceAmount') ?? 0);
+        this.advanceManual = true;
+
+        if (payments.length > 0) {
+          const p = normalizeRow(payments[0]);
+          const mode = String(pickField<string>(p, 'paymentMode', 'PaymentMode') ?? 'Cash');
+          if (mode === 'Online' || mode === 'Cash') {
+            this.bookingPaymentMode = mode;
+          }
+        }
+
+        const totalRent = Number(pickField(header, 'totalRentAmount', 'TotalRentAmount') ?? 0);
+        this.payMode = (this.advanceAmount >= totalRent && totalRent > 0) ? 'full' : 'partial';
+      },
+      error: () => {
+        this.loadingBooking = false;
+        this.showMsg('Failed to load booking details', 'error');
+      }
+    });
+  }
+
+  private formatDateForInput(dateStr?: string | null): string {
+    if (!dateStr) return '';
+    const str = String(dateStr).trim();
+    const match = str.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match) {
+      return match[1];
+    }
+    const ddmmyyyy = str.match(/^(\d{2})-(\d{2})-(\d{4})/);
+    if (ddmmyyyy) {
+      return `${ddmmyyyy[3]}-${ddmmyyyy[2]}-${ddmmyyyy[1]}`;
+    }
+    try {
+      const d = new Date(str);
+      if (isNaN(d.getTime())) return '';
+      return this.formatDateLocal(d);
+    } catch {
+      return '';
+    }
+  }
+
+  private formatDateLocal(d: Date): string {
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
   private afterSave(msg?: string) {
     this.saving = false;
-    this.showMsg(msg || 'Booking saved successfully', 'success');
+    this.showMsg(msg || (this.isEditMode ? 'Booking updated successfully' : 'Booking saved successfully'), 'success');
     setTimeout(() => this.router.navigate(['/booking/list']), 1200);
   }
 
@@ -638,12 +889,12 @@ export class AddBookingComponent implements OnInit, OnDestroy {
   }
 
   private today() {
-    return new Date().toISOString().substring(0, 10);
+    return this.formatDateLocal(new Date());
   }
 
   private addDays(n: number) {
     const d = new Date();
     d.setDate(d.getDate() + n);
-    return d.toISOString().substring(0, 10);
+    return this.formatDateLocal(d);
   }
 }

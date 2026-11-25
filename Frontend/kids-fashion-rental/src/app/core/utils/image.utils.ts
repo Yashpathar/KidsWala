@@ -21,3 +21,90 @@ export function handleImageError(event: Event, type: 'product' | 'logo' = 'produ
     imgElement.src = type === 'logo' ? DEFAULT_LOGO_IMAGE : DEFAULT_PRODUCT_IMAGE;
   }
 }
+
+/**
+ * Automatically compresses and optimizes image files before uploading.
+ * - Allows any size image (even 20MB-50MB smartphone photos) to upload quickly and cleanly.
+ * - Caps maximum dimension to 2048px (preserving crisp HD product detail).
+ * - Exports as high-quality JPEG (or WebP) with 0.88 quality.
+ * - Bypasses vector / animations like SVG or GIF.
+ */
+export async function compressImageFile(
+  file: File,
+  maxDimension: number = 2048,
+  quality: number = 0.88
+): Promise<File> {
+  if (!file || !file.type.startsWith('image/') || file.type.includes('svg') || file.type.includes('gif')) {
+    return file;
+  }
+
+  // If already under 750KB and already JPEG or WebP, no recompression needed
+  if (file.size <= 750 * 1024 && (file.type === 'image/jpeg' || file.type === 'image/webp')) {
+    return file;
+  }
+
+  return new Promise<File>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        let width = img.width;
+        let height = img.height;
+
+        if (width > maxDimension || height > maxDimension) {
+          if (width > height) {
+            height = Math.round((height * maxDimension) / width);
+            width = maxDimension;
+          } else {
+            width = Math.round((width * maxDimension) / height);
+            height = maxDimension;
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          return resolve(file);
+        }
+
+        // Fill white background in case image had transparency converted to jpeg
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const mimeType = file.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) {
+              return resolve(file);
+            }
+            if (blob.size < file.size) {
+              const dotIndex = file.name.lastIndexOf('.');
+              const baseName = dotIndex > 0 ? file.name.substring(0, dotIndex) : file.name;
+              const ext = mimeType === 'image/webp' ? '.webp' : '.jpg';
+              const compressedFile = new File([blob], `${baseName}${ext}`, {
+                type: mimeType,
+                lastModified: Date.now()
+              });
+              resolve(compressedFile);
+            } else {
+              resolve(file);
+            }
+          },
+          mimeType,
+          quality
+        );
+      };
+      img.onerror = () => resolve(file);
+      img.src = e.target?.result as string;
+    };
+    reader.onerror = () => resolve(file);
+    reader.readAsDataURL(file);
+  });
+}
+

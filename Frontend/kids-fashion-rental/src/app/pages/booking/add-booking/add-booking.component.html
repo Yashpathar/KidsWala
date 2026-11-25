@@ -1,15 +1,22 @@
 <div class="page-header flex-between booking-header anim-fade-in">
   <div>
-    <h2>Add New Booking</h2>
-    <p class="breadcrumb">Create new rental booking</p>
+    <h2>{{ isEditMode ? 'Edit Rental Booking' : 'Add New Booking' }}</h2>
+    <p class="breadcrumb">{{ isEditMode ? ('Editing #' + (bookingNo || editBookingId)) : 'Create new rental booking' }}</p>
   </div>
   <div class="header-actions">
     <a routerLink="/booking/list" class="btn-outline"><i class="bi bi-arrow-left"></i> <span>Back</span></a>
     <button type="button" class="btn-primary btn-save-desktop" (click)="saveBooking()" [disabled]="saving || !items.length">
-      <i class="bi bi-save"></i> {{ saving ? 'Saving...' : 'Save Booking' }}
+      <i class="bi bi-save"></i> {{ saving ? (isEditMode ? 'Updating...' : 'Saving...') : (isEditMode ? 'Update Booking' : 'Save Booking') }}
     </button>
   </div>
 </div>
+
+@if (loadingBooking) {
+  <div class="ui-card text-center p-4 mb-3 anim-fade-in">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="mt-2 text-muted mb-0">Loading booking details...</p>
+  </div>
+}
 
 @if (message) {
   <div class="anim-slide-down" [class]="messageType === 'success' ? 'alert-success' : 'alert-error'">{{ message }}</div>
@@ -61,7 +68,7 @@
         <form [formGroup]="bookingForm">
           <div class="form-group-sm">
             <label>Booking Created By</label>
-            <input class="readonly-sm" [value]="auth.currentUser()?.fullName + ' (' + auth.currentUser()?.roleName + ')'" readonly />
+            <input class="readonly-sm" [value]="isEditMode && bookingCreatedByName ? bookingCreatedByName : (auth.currentUser()?.fullName + ' (' + auth.currentUser()?.roleName + ')')" readonly />
           </div>
 
           <div class="form-group-sm">
@@ -444,7 +451,7 @@
     <strong>{{ totals.grandTotal | currency:'INR' }}</strong>
   </div>
   <button type="button" class="btn-primary" (click)="saveBooking()" [disabled]="saving || !items.length">
-    <i class="bi bi-save"></i> {{ saving ? 'Saving...' : 'Save' }}
+    <i class="bi bi-save"></i> {{ saving ? (isEditMode ? 'Updating...' : 'Saving...') : (isEditMode ? 'Update' : 'Save') }}
   </button>
 </div>
 
