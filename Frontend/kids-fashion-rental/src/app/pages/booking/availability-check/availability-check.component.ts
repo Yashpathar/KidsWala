@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { ApiService } from '../../../core/services/api.service';
 import { ProductApiService } from '../../../core/services/masters.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ImageLightboxService } from '../../../core/services/image-lightbox.service';
 import { asArray, normalizeRow, pickField } from '../../../core/models/api.models';
 import { getImageUrl, handleImageError } from '../../../core/utils/image.utils';
 import { CustomDatePickerComponent } from '../../../shared/components/custom-date-picker/custom-date-picker.component';
@@ -26,6 +27,7 @@ export class AvailabilityCheckComponent implements OnInit {
   private api = inject(ApiService);
   private productApi = inject(ProductApiService);
   private auth = inject(AuthService);
+  lightbox = inject(ImageLightboxService);
 
   productCode = '';
   deliveryDate = new Date().toISOString().split('T')[0];

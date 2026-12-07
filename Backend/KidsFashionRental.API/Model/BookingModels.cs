@@ -5,6 +5,8 @@ public class BookingListModel
     public int BookingID { get; set; }
     public string BookingNo { get; set; } = string.Empty;
     public string CustomerName { get; set; } = string.Empty;
+    public string? ProductCode { get; set; }
+    public string? ProductName { get; set; }
     public DateTime BookingDate { get; set; }
     public DateTime DeliveryDate { get; set; }
     public DateTime ReturnDate { get; set; }

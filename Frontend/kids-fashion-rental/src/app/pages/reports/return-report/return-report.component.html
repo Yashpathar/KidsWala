@@ -216,19 +216,18 @@
           <th style="min-width: 170px;">Booked Items</th>
           <th style="min-width: 140px;">Return Date</th>
           <th class="money" style="min-width: 95px;">Deposit</th>
-          <th style="min-width: 130px; text-align: center;">Status</th>
+          <th style="min-width: 145px; text-align: center;">Status</th>
           <th class="num" style="min-width: 80px;">Extra Days</th>
           <th class="money" style="min-width: 100px;">Late Fee</th>
           <th class="money" style="min-width: 100px;">Damage Cut</th>
           <th class="money" style="min-width: 105px;">Refund</th>
           <th class="money" style="min-width: 95px;">Profit</th>
-          <th class="action no-print" style="min-width: 150px; text-align: center;">Action</th>
         </tr>
       </thead>
       <tbody>
         @if (loading) {
           <tr>
-            <td colspan="12" class="empty-row loading-row">
+            <td colspan="11" class="empty-row loading-row">
               <div class="loading-state">
                 <i class="bi bi-arrow-repeat spin"></i>
                 <span>Loading return records...</span>
@@ -237,7 +236,7 @@
           </tr>
         } @else if (!filteredRows.length) {
           <tr>
-            <td colspan="12" class="empty-row">
+            <td colspan="11" class="empty-row">
               <div class="empty-state-content">
                 <div class="empty-icon-circle">
                   <i class="bi bi-inbox"></i>
@@ -326,19 +325,31 @@
             </td>
 
             <!-- Status -->
-            <td style="text-align: center;">
+            <td class="return-status-cell">
               @if (canProcess(r)) {
                 <span class="modern-badge pending">
                   <span class="badge-dot"></span> Pending Return
                 </span>
+                <button type="button" class="btn-process-return no-print" (click)="openReturn(r)">
+                  <i class="bi bi-arrow-return-left"></i>
+                  <span>Confirm Return</span>
+                </button>
               } @else if (r.bookingStatus === 'Late Returned') {
                 <span class="modern-badge late">
                   <i class="bi bi-clock-history"></i> Late Returned
                 </span>
+                <button type="button" class="btn-completed-view no-print" (click)="openProductDetails(r)" title="Click to view details">
+                  <i class="bi bi-check-circle-fill"></i>
+                  <span>Completed</span>
+                </button>
               } @else {
                 <span class="modern-badge completed">
                   <i class="bi bi-check2"></i> Returned
                 </span>
+                <button type="button" class="btn-completed-view no-print" (click)="openProductDetails(r)" title="Click to view details">
+                  <i class="bi bi-check-circle-fill"></i>
+                  <span>Completed</span>
+                </button>
               }
             </td>
 
@@ -381,20 +392,6 @@
               <span class="profit-amount">{{ r.finalProfitAmount | currency:'INR' }}</span>
             </td>
 
-            <!-- Action -->
-            <td class="action no-print">
-              @if (canProcess(r)) {
-                <button type="button" class="btn-process-return" (click)="openReturn(r)">
-                  <i class="bi bi-arrow-return-left"></i>
-                  <span>Process Return</span>
-                </button>
-              } @else {
-                <button type="button" class="btn-completed-view" (click)="openProductDetails(r)" title="Click to view details">
-                  <i class="bi bi-check-circle-fill"></i>
-                  <span>Completed</span>
-                </button>
-              }
-            </td>
           </tr>
         }
       </tbody>
@@ -429,7 +426,6 @@
             <td class="money">
               <strong>{{ totalProfitAmount | currency:'INR' }}</strong>
             </td>
-            <td></td>
           </tr>
         </tfoot>
       }
@@ -528,7 +524,7 @@
             <div class="delivery-item-card">
               <div class="item-img-col">
                 @if (item.productImage || item.ProductImage) {
-                  <img [src]="productImageUrl(item.productImage || item.ProductImage)" alt="" />
+                  <img [src]="productImageUrl(item.productImage || item.ProductImage)" alt="" class="clickable-thumb" title="Click to view full size image" (click)="lightbox.open(productImageUrl(item.productImage || item.ProductImage), (item.productCode || item.ProductCode || '') + ' - ' + (item.productName || item.ProductName || ''), $event)" />
                 } @else {
                   <span class="img-ph"><i class="bi bi-image"></i></span>
                 }
@@ -683,7 +679,7 @@
                     <td>{{ $index + 1 }}</td>
                     <td class="img-cell">
                       @if (item.productImage || item.ProductImage) {
-                        <img [src]="productImageUrl(item.productImage || item.ProductImage)" alt="" />
+                        <img [src]="productImageUrl(item.productImage || item.ProductImage)" alt="" class="clickable-thumb" title="Click to view full size image" (click)="lightbox.open(productImageUrl(item.productImage || item.ProductImage), (item.productCode || item.ProductCode || '') + ' - ' + (item.productName || item.ProductName || ''), $event)" />
                       } @else {
                         <span class="img-ph"><i class="bi bi-image"></i></span>
                       }

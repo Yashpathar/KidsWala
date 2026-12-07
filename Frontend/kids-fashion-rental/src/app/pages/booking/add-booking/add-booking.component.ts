@@ -8,6 +8,8 @@ import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { ProductApiService, SizeApiService } from '../../../core/services/masters.service';
 import { AlertService } from '../../../core/services/alert.service';
+import { NotificationService } from '../../../core/services/notification.service';
+import { ImageLightboxService } from '../../../core/services/image-lightbox.service';
 import {
   AvailabilityResult,
   BookingItem,
@@ -40,6 +42,8 @@ export class AddBookingComponent implements OnInit, OnDestroy {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private alert = inject(AlertService);
+  private notifService = inject(NotificationService);
+  lightbox = inject(ImageLightboxService);
   private destroy$ = new Subject<void>();
   private productSearch$ = new Subject<string>();
   private mobileLookup$ = new Subject<string>();
@@ -132,7 +136,7 @@ export class AddBookingComponent implements OnInit, OnDestroy {
       this.onProductQuery(q);
     });
 
-    this.mobileLookup$.pipe(debounceTime(400), distinctUntilChanged(), takeUntil(this.destroy$)).subscribe(mobile => {
+    this.mobileLookup$.pipe(debounceTime(250), distinctUntilChanged(), takeUntil(this.destroy$)).subscribe(mobile => {
       if (mobile.length === 10) this.lookupCustomerByPhone(mobile);
     });
 
@@ -394,9 +398,17 @@ export class AddBookingComponent implements OnInit, OnDestroy {
         this.showNewCustomer = false;
         this.customerForm.patchValue({ customerID: null }, { emitEvent: false });
       }
+      this.mobileLookup$.next(mobile);
       return;
     }
     this.mobileLookup$.next(mobile);
+  }
+
+  onMobileBlur() {
+    const mobile = this.normalizeMobile(String(this.customerForm.value.contactNo1 ?? ''));
+    if (mobile.length === 10 && !this.customerFound && !this.customerLookupLoading) {
+      this.lookupCustomerByPhone(mobile);
+    }
   }
 
   lookupCustomerByPhone(mobileArg?: string) {
@@ -873,6 +885,9 @@ export class AddBookingComponent implements OnInit, OnDestroy {
 
   private afterSave(msg?: string) {
     this.saving = false;
+    if (!this.isEditMode) {
+      this.notifService.loadHeaderNotifications();
+    }
     this.showMsg(msg || (this.isEditMode ? 'Booking updated successfully' : 'Booking saved successfully'), 'success');
     setTimeout(() => this.router.navigate(['/booking/list']), 1200);
   }

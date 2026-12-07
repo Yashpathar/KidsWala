@@ -4,6 +4,7 @@ GO
 
 CREATE OR ALTER PROCEDURE SP_GetCustomerByMobile
     @CompanyID INT = NULL,
+    @BranchID INT = NULL,
     @MobileNo VARCHAR(20)
 AS
 BEGIN
@@ -18,14 +19,20 @@ BEGIN
         RETURN;
     END
 
-    SELECT TOP 1 CustomerID, CompanyID, FullName, ContactNo1, ContactNo2, Address, City, Notes
-    FROM tblCustomers
-    WHERE IsDeleted = 0
-      AND (@CompanyID IS NULL OR @CompanyID = 0 OR CompanyID = @CompanyID)
+    SELECT TOP 1
+           C.CustomerID, C.CompanyID, C.BranchID, BR.BranchName,
+           C.FullName, C.ContactNo1, C.ContactNo2, C.Address, C.City, C.Notes
+    FROM tblCustomers C
+    LEFT JOIN tblBranch BR ON C.BranchID = BR.BranchID
+    WHERE ISNULL(C.IsDeleted, 0) = 0
+      AND (@CompanyID IS NULL OR @CompanyID = 0 OR C.CompanyID = @CompanyID)
+      AND (@BranchID IS NULL OR @BranchID = 0 OR C.BranchID IS NULL OR C.BranchID = @BranchID)
       AND (
-            RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ISNULL(ContactNo1, ''), ' ', ''), '-', ''), '+', ''), '(', ''), ')', ''), 10) = @M
-         OR RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ISNULL(ContactNo2, ''), ' ', ''), '-', ''), '+', ''), '(', ''), ')', ''), 10) = @M
+            RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ISNULL(C.ContactNo1, ''), ' ', ''), '-', ''), '+', ''), '(', ''), ')', ''), 10) = @M
+         OR RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ISNULL(C.ContactNo2, ''), ' ', ''), '-', ''), '+', ''), '(', ''), ')', ''), 10) = @M
       )
-    ORDER BY CustomerID DESC;
+    ORDER BY
+      CASE WHEN @BranchID IS NOT NULL AND @BranchID > 0 AND C.BranchID = @BranchID THEN 0 ELSE 1 END,
+      C.CustomerID DESC;
 END
 GO

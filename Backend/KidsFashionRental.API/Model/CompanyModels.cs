@@ -91,5 +91,12 @@ public class NotificationModel
     public string NotificationType { get; set; } = string.Empty;
     public int? ReferenceID { get; set; }
     public bool IsRead { get; set; }
+    public bool IsSeen => IsRead;
+    public string SeenStatus => IsRead ? "Seen" : "Not Seen";
     public DateTime CreatedDate { get; set; }
+}
+
+public class NotificationSeenRequest
+{
+    public bool IsSeen { get; set; } = true;
 }

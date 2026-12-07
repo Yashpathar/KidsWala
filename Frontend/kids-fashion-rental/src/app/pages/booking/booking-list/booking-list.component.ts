@@ -6,6 +6,7 @@ import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { BookingReturnService } from '../../../core/services/booking-return.service';
 import { AlertService } from '../../../core/services/alert.service';
+import { ImageLightboxService } from '../../../core/services/image-lightbox.service';
 import { computeReturnRefund } from '../../../core/utils/booking-return.util';
 import { environment } from '../../../../environments/environment';
 import { CustomDatePickerComponent } from '../../../shared/components/custom-date-picker/custom-date-picker.component';
@@ -51,6 +52,7 @@ export class BookingListComponent implements OnInit {
   private auth = inject(AuthService);
   private returnService = inject(BookingReturnService);
   private alert = inject(AlertService);
+  lightbox = inject(ImageLightboxService);
 
   bookings: BookingRow[] = [];
   search = '';
@@ -111,14 +113,19 @@ export class BookingListComponent implements OnInit {
     this.api.get<unknown>('/booking', {
       companyId: this.auth.currentUser()?.companyID,
       search: this.search,
-      status: this.status || undefined,
-      fromDate: this.fromDate || undefined,
-      toDate: this.toDate || undefined
+      status: this.status || undefined
     }).subscribe({
       next: r => {
         this.loading = false;
         if (r.success) {
-          this.bookings = asArray<unknown>(r.data).map(row => this.mapRow(row));
+          this.bookings = asArray<unknown>(r.data)
+            .map(row => this.mapRow(row))
+            .filter(booking => {
+              const bookingDate = booking.bookingDate.slice(0, 10);
+              return (!this.fromDate || bookingDate >= this.fromDate)
+                && (!this.toDate || bookingDate <= this.toDate);
+            })
+            .sort((a, b) => b.bookingDate.localeCompare(a.bookingDate) || b.bookingID - a.bookingID);
         } else {
           this.bookings = [];
           this.showMsg(r.message || 'Failed to load bookings', 'error');

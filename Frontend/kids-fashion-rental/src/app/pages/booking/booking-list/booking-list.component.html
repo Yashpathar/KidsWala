@@ -12,10 +12,10 @@
 
 <div class="ui-card filters">
   <div class="date-group" style="min-width: 165px;">
-    <app-custom-datepicker label="From:" [(ngModel)]="fromDate" (dateChange)="load()"></app-custom-datepicker>
+    <app-custom-datepicker label="Booking From:" [(ngModel)]="fromDate" (dateChange)="load()"></app-custom-datepicker>
   </div>
   <div class="date-group" style="min-width: 165px;">
-    <app-custom-datepicker label="To:" [(ngModel)]="toDate" (dateChange)="load()"></app-custom-datepicker>
+    <app-custom-datepicker label="Booking To:" [(ngModel)]="toDate" (dateChange)="load()"></app-custom-datepicker>
   </div>
   <input [(ngModel)]="search" placeholder="Search booking no or customer..." (keyup.enter)="load()" />
   <select [(ngModel)]="status" (change)="load()">
@@ -38,6 +38,7 @@
         <th>Booking No</th>
         <th>Product Code</th>
         <th>Customer</th>
+        <th>Booking Date</th>
         <th>Delivery</th>
         <th>Return</th>
         <th class="money">Rent</th>
@@ -52,9 +53,9 @@
     </thead>
     <tbody>
       @if (loading) {
-        <tr><td colspan="13" class="empty-row">Loading...</td></tr>
+        <tr><td colspan="14" class="empty-row">Loading...</td></tr>
       } @else if (!bookings.length) {
-        <tr><td colspan="13" class="empty-row">No bookings found</td></tr>
+        <tr><td colspan="14" class="empty-row">No bookings found</td></tr>
       }
       @for (b of bookings; track b.bookingID) {
         <tr>
@@ -76,6 +77,7 @@
             }
           </td>
           <td>{{ b.customerName }}</td>
+          <td>{{ b.bookingDate | date:'dd-MM-yyyy' }}</td>
           <td>
             {{ b.deliveryDate | date:'dd-MM-yyyy' }}
             @if (b.deliverySession) {
@@ -124,7 +126,7 @@
     @if (bookings.length) {
       <tfoot>
         <tr class="table-footer">
-          <td colspan="5"><strong>Page Totals</strong></td>
+          <td colspan="6"><strong>Page Totals</strong></td>
           <td class="money"><strong>{{ footerTotals.rent | currency:'INR' }}</strong></td>
           <td class="money"><strong>{{ footerTotals.deposit | currency:'INR' }}</strong></td>
           <td class="money"><strong>{{ footerTotals.total | currency:'INR' }}</strong></td>
@@ -147,6 +149,10 @@
       </div>
       <p>{{ b.customerName }}</p>
       <div class="card-dates">
+        <div class="date-item">
+          <small>Booking Date</small>
+          <strong>{{ b.bookingDate | date:'dd-MM-yyyy' }}</strong>
+        </div>
         <div class="date-item">
           <small>Delivery</small>
           <strong>
@@ -202,7 +208,7 @@
             <div class="delivery-item-card">
               <div class="item-img-col">
                 @if (item.productImage || item.ProductImage) {
-                  <img [src]="productImageUrl(item.productImage || item.ProductImage)" alt="" />
+                  <img [src]="productImageUrl(item.productImage || item.ProductImage)" alt="" class="clickable-thumb" title="Click to view full size image" (click)="lightbox.open(productImageUrl(item.productImage || item.ProductImage), (item.productCode || item.ProductCode || '') + ' - ' + (item.productName || item.ProductName || ''), $event)" />
                 } @else {
                   <span class="img-ph"><i class="bi bi-image"></i></span>
                 }
@@ -387,7 +393,7 @@
                     <td>{{ $index + 1 }}</td>
                     <td class="img-cell">
                       @if (item.productImage || item.ProductImage) {
-                        <img [src]="productImageUrl(item.productImage || item.ProductImage)" alt="" />
+                        <img [src]="productImageUrl(item.productImage || item.ProductImage)" alt="" class="clickable-thumb" title="Click to view full size image" (click)="lightbox.open(productImageUrl(item.productImage || item.ProductImage), (item.productCode || item.ProductCode || '') + ' - ' + (item.productName || item.ProductName || ''), $event)" />
                       } @else {
                         <span class="img-ph"><i class="bi bi-image"></i></span>
                       }

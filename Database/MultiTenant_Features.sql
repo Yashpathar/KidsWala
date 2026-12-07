@@ -30,14 +30,37 @@ END
 GO
 
 CREATE OR ALTER PROCEDURE SP_GetCustomerByMobile
-    @CompanyID INT = NULL, @MobileNo VARCHAR(20)
+    @CompanyID INT = NULL,
+    @BranchID INT = NULL,
+    @MobileNo VARCHAR(20)
 AS
 BEGIN
-    SELECT TOP 1 CustomerID, CompanyID, FullName, ContactNo1, ContactNo2, Address, City, Notes
-    FROM tblCustomers
-    WHERE IsDeleted = 0
-      AND (ContactNo1 = @MobileNo OR ContactNo2 = @MobileNo)
-      AND (@CompanyID IS NULL OR CompanyID = @CompanyID);
+    SET NOCOUNT ON;
+    DECLARE @M VARCHAR(20) = RIGHT(
+        REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LTRIM(RTRIM(ISNULL(@MobileNo, ''))), ' ', ''), '-', ''), '+', ''), '(', ''), ')', ''),
+        10);
+
+    IF LEN(@M) < 10
+    BEGIN
+        SELECT CAST(NULL AS INT) AS CustomerID WHERE 1 = 0;
+        RETURN;
+    END
+
+    SELECT TOP 1
+           C.CustomerID, C.CompanyID, C.BranchID, BR.BranchName,
+           C.FullName, C.ContactNo1, C.ContactNo2, C.Address, C.City, C.Notes
+    FROM tblCustomers C
+    LEFT JOIN tblBranch BR ON C.BranchID = BR.BranchID
+    WHERE ISNULL(C.IsDeleted, 0) = 0
+      AND (@CompanyID IS NULL OR @CompanyID = 0 OR C.CompanyID = @CompanyID)
+      AND (@BranchID IS NULL OR @BranchID = 0 OR C.BranchID IS NULL OR C.BranchID = @BranchID)
+      AND (
+            RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ISNULL(C.ContactNo1, ''), ' ', ''), '-', ''), '+', ''), '(', ''), ')', ''), 10) = @M
+         OR RIGHT(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(ISNULL(C.ContactNo2, ''), ' ', ''), '-', ''), '+', ''), '(', ''), ')', ''), 10) = @M
+      )
+    ORDER BY
+      CASE WHEN @BranchID IS NOT NULL AND @BranchID > 0 AND C.BranchID = @BranchID THEN 0 ELSE 1 END,
+      C.CustomerID DESC;
 END
 GO
 
@@ -95,13 +118,28 @@ END
 GO
 
 CREATE OR ALTER PROCEDURE SP_GetNotifications
-    @CompanyID INT = NULL, @UserID INT = NULL, @TopN INT = 20
+    @CompanyID INT = NULL,
+    @UserID INT = NULL,
+    @TopN INT = 20,
+    @OnlyToday BIT = 1,
+    @OnlyUnseen BIT = 1
 AS
 BEGIN
-    SELECT TOP (@TopN) NotificationID, Title, Message, NotificationType, ReferenceID, IsRead, CreatedDate
+    SET NOCOUNT ON;
+    SELECT TOP (@TopN)
+           NotificationID,
+           Title,
+           Message,
+           NotificationType,
+           ReferenceID,
+           ISNULL(IsRead, 0) AS IsRead,
+           CreatedDate
     FROM tblNotifications
-    WHERE (@CompanyID IS NULL OR CompanyID = @CompanyID)
-      AND (@UserID IS NULL OR UserID IS NULL OR UserID = @UserID)
+    WHERE ISNULL(IsDeleted, 0) = 0
+      AND (@CompanyID IS NULL OR @CompanyID = 0 OR CompanyID = @CompanyID)
+      AND (@UserID IS NULL OR @UserID = 0 OR UserID IS NULL OR UserID = @UserID)
+      AND (@OnlyToday = 0 OR CAST(CreatedDate AS DATE) = CAST(GETDATE() AS DATE))
+      AND (@OnlyUnseen = 0 OR ISNULL(IsRead, 0) = 0)
     ORDER BY CreatedDate DESC;
 END
 GO
@@ -109,8 +147,39 @@ GO
 CREATE OR ALTER PROCEDURE SP_MarkNotificationRead @NotificationID INT
 AS
 BEGIN
+    SET NOCOUNT ON;
     UPDATE tblNotifications SET IsRead = 1 WHERE NotificationID = @NotificationID;
-    SELECT 1 AS Success, 'Marked read' AS Message;
+    SELECT 1 AS Success, 'Marked as seen' AS Message;
+END
+GO
+
+CREATE OR ALTER PROCEDURE SP_SetNotificationSeenStatus
+    @NotificationID INT,
+    @IsSeen BIT = 1
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE tblNotifications SET IsRead = @IsSeen WHERE NotificationID = @NotificationID;
+    SELECT 1 AS Success,
+           CASE WHEN @IsSeen = 1 THEN 'Marked as seen' ELSE 'Marked as not seen' END AS Message;
+END
+GO
+
+CREATE OR ALTER PROCEDURE SP_MarkAllNotificationsRead
+    @CompanyID INT = NULL,
+    @UserID INT = NULL,
+    @OnlyToday BIT = 1
+AS
+BEGIN
+    SET NOCOUNT ON;
+    UPDATE tblNotifications
+    SET IsRead = 1
+    WHERE ISNULL(IsDeleted, 0) = 0
+      AND ISNULL(IsRead, 0) = 0
+      AND (@CompanyID IS NULL OR @CompanyID = 0 OR CompanyID = @CompanyID)
+      AND (@UserID IS NULL OR @UserID = 0 OR UserID IS NULL OR UserID = @UserID)
+      AND (@OnlyToday = 0 OR CAST(CreatedDate AS DATE) = CAST(GETDATE() AS DATE));
+    SELECT 1 AS Success, 'All notifications marked as seen' AS Message;
 END
 GO
 

@@ -33,7 +33,7 @@
 
           <label>Contact No. 1 <span class="req">*</span> <small>(10 digits — auto search)</small></label>
           <input class="mobile-input" formControlName="contactNo1" placeholder="10-digit mobile" maxlength="10"
-            inputmode="numeric" (input)="onMobileInput()" />
+            inputmode="numeric" (input)="onMobileInput()" (blur)="onMobileBlur()" />
           @if (customerLookupLoading) {
             <span class="customer-tag loading anim-pulse"><i class="bi bi-hourglass-split"></i> Searching...</span>
           }
@@ -183,7 +183,7 @@
           @if (selectedProduct) {
             <div class="product-preview anim-slide-in">
               @if (selectedProduct.productImage) {
-                <img [src]="productImageUrl(selectedProduct.productImage)" alt="" class="preview-img" />
+                <img [src]="productImageUrl(selectedProduct.productImage)" alt="" class="preview-img clickable-thumb" title="Click to view full size image" (click)="lightbox.open(productImageUrl(selectedProduct.productImage), selectedProduct.productCode + ' - ' + selectedProduct.productName, $event)" />
               } @else {
                 <div class="preview-img placeholder"><i class="bi bi-image"></i></div>
               }
@@ -281,7 +281,7 @@
                 <td>{{ i + 1 }}</td>
                 <td class="img-cell">
                   @if (item.productImage) {
-                    <img [src]="productImageUrl(item.productImage)" [alt]="item.productName" />
+                    <img [src]="productImageUrl(item.productImage)" [alt]="item.productName" class="clickable-thumb" title="Click to view full size image" (click)="lightbox.open(productImageUrl(item.productImage), item.productCode + ' - ' + item.productName, $event)" />
                   } @else {
                     <span class="img-ph"><i class="bi bi-image"></i></span>
                   }

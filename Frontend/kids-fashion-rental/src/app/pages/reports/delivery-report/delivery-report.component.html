@@ -97,7 +97,7 @@
             <div class="delivery-item-card">
               <div class="item-img-col">
                 @if (item.productImage || item.ProductImage) {
-                  <img [src]="productImageUrl(item.productImage || item.ProductImage)" alt="" />
+                  <img [src]="productImageUrl(item.productImage || item.ProductImage)" alt="" class="clickable-thumb" title="Click to view full size image" (click)="lightbox.open(productImageUrl(item.productImage || item.ProductImage), (item.productCode || item.ProductCode || '') + ' - ' + (item.productName || item.ProductName || ''), $event)" />
                 } @else {
                   <span class="img-ph"><i class="bi bi-image"></i></span>
                 }
@@ -218,7 +218,7 @@
                     <td>{{ $index + 1 }}</td>
                     <td class="img-cell">
                       @if (item.productImage || item.ProductImage) {
-                        <img [src]="productImageUrl(item.productImage || item.ProductImage)" alt="" />
+                        <img [src]="productImageUrl(item.productImage || item.ProductImage)" alt="" class="clickable-thumb" title="Click to view full size image" (click)="lightbox.open(productImageUrl(item.productImage || item.ProductImage), (item.productCode || item.ProductCode || '') + ' - ' + (item.productName || item.ProductName || ''), $event)" />
                       } @else {
                         <span class="img-ph"><i class="bi bi-image"></i></span>
                       }

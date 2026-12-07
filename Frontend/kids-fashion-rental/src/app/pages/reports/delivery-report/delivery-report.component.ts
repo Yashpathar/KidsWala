@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { AlertService } from '../../../core/services/alert.service';
+import { ImageLightboxService } from '../../../core/services/image-lightbox.service';
 import { normalizeRows, pickField, pickId } from '../../../core/models/api.models';
 import { environment } from '../../../../environments/environment';
 import { CustomDatePickerComponent } from '../../../shared/components/custom-date-picker/custom-date-picker.component';
@@ -33,6 +34,7 @@ export class DeliveryReportComponent implements OnInit {
   private api = inject(ApiService);
   private auth = inject(AuthService);
   private alert = inject(AlertService);
+  lightbox = inject(ImageLightboxService);
 
   rows: DeliveryReportRow[] = [];
   fromDate = new Date().toISOString().substring(0, 10);

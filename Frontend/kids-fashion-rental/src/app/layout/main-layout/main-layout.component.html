@@ -167,7 +167,7 @@
 
       <div class="topbar-right">
         <div class="notif-wrap">
-          <button type="button" class="icon-btn" aria-label="Notifications" (click)="notifOpen = !notifOpen">
+          <button type="button" class="icon-btn" aria-label="Notifications" (click)="toggleNotif($event)">
             <i class="bi bi-bell"></i>
             @if (unreadCount()) {
             <span class="notif-badge"></span>
@@ -177,26 +177,55 @@
           @if (notifOpen) {
           <div class="notif-panel ui-card slide-up">
             <div class="notif-header">
-              <strong>Notifications</strong>
-              @if (unreadCount()) {
-              <span class="unread-pill">{{ unreadCount() }} new</span>
-              }
-            </div>
-            @if (!notifications.length) {
-            <div class="notif-empty">
-              <i class="bi bi-bell-slash"></i>
-              <p>No notifications yet</p>
-            </div>
-            }
-            @for (n of notifications; track n.notificationID) {
-            <div class="notif-item" [class.unread]="!n.isRead" (click)="markRead(n)">
-              <div class="notif-icon"><i class="bi bi-info-circle-fill"></i></div>
-              <div class="notif-body">
-                <strong>{{ n.title }}</strong>
-                <p>{{ n.message }}</p>
+              <div class="notif-title-group">
+                <strong>Notifications</strong>
+                <span class="today-pill">Today</span>
+              </div>
+              <div class="notif-header-actions">
+                @if (unreadCount()) {
+                <span class="unread-pill">{{ unreadCount() }} Not Seen</span>
+                <button type="button" class="mark-all-btn" (click)="markAllSeen($event)">Mark all seen</button>
+                }
               </div>
             </div>
-            }
+
+            <div class="notif-list">
+              @if (notifService.loadingHeader() && !notifications.length) {
+              <div class="notif-empty">
+                <p>Loading today's notifications...</p>
+              </div>
+              } @else if (!notifications.length) {
+              <div class="notif-empty">
+                <i class="bi bi-check2-circle"></i>
+                <p>No unseen notifications for today</p>
+              </div>
+              } @else {
+              @for (n of notifications; track n.notificationID) {
+              <div class="notif-item unread" (click)="markRead(n, $event)">
+                <div class="notif-icon"><i class="bi bi-info-circle-fill"></i></div>
+                <div class="notif-body">
+                  <div class="notif-row-top">
+                    <strong>{{ n.title }}</strong>
+                    <span class="seen-badge not-seen">Not Seen</span>
+                  </div>
+                  <p>{{ n.message }}</p>
+                  <div class="notif-row-bottom">
+                    <span class="notif-time">{{ n.createdDate | date:'shortTime' }}</span>
+                    <button type="button" class="btn-mark-seen" (click)="markRead(n, $event)" title="Mark as Seen">
+                      <i class="bi bi-eye"></i> Mark Seen
+                    </button>
+                  </div>
+                </div>
+              </div>
+              }
+              }
+            </div>
+
+            <div class="notif-footer">
+              <button type="button" class="btn-view-all-notif" (click)="openAllNotificationsModal($event)">
+                <i class="bi bi-list-check"></i> View All (Seen / Not Seen)
+              </button>
+            </div>
           </div>
           }
         </div>
@@ -235,3 +264,85 @@
     </footer>
   </div>
 </div>
+
+@if (allNotifModalOpen) {
+<div class="app-modal-backdrop" (click)="closeAllNotificationsModal()">
+  <div class="app-modal-panel notif-history-modal" (click)="$event.stopPropagation()">
+    <div class="notif-modal-header">
+      <div>
+        <h3><i class="bi bi-bell-fill"></i> Notifications</h3>
+        <span class="notif-modal-sub">Manage Seen and Not Seen notifications</span>
+      </div>
+      <button type="button" class="btn-close-modal" (click)="closeAllNotificationsModal()" aria-label="Close">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <div class="notif-modal-tabs">
+      <button type="button" class="tab-btn" [class.active]="notifFilter === 'all'" (click)="notifFilter = 'all'">
+        All ({{ notifService.allNotifications().length }})
+      </button>
+      <button type="button" class="tab-btn" [class.active]="notifFilter === 'unseen'" (click)="notifFilter = 'unseen'">
+        Not Seen
+      </button>
+      <button type="button" class="tab-btn" [class.active]="notifFilter === 'seen'" (click)="notifFilter = 'seen'">
+        Seen
+      </button>
+    </div>
+
+    <div class="notif-modal-body">
+      @if (notifService.loadingAll()) {
+      <div class="notif-empty">
+        <p>Loading notifications...</p>
+      </div>
+      } @else if (!filteredAllNotifications.length) {
+      <div class="notif-empty">
+        <i class="bi bi-bell-slash"></i>
+        <p>No notifications found</p>
+      </div>
+      } @else {
+      @for (n of filteredAllNotifications; track n.notificationID) {
+      <div class="notif-modal-row" [class.unseen-row]="!n.isSeen">
+        <div class="notif-icon"><i class="bi bi-info-circle-fill"></i></div>
+        <div class="notif-modal-info">
+          <div class="notif-row-top">
+            <strong>{{ n.title }}</strong>
+            <span class="seen-badge" [class.seen]="n.isSeen" [class.not-seen]="!n.isSeen">
+              {{ n.seenStatus }}
+            </span>
+          </div>
+          <p>{{ n.message }}</p>
+          <span class="notif-time">{{ n.createdDate | date:'dd MMM yyyy, h:mm a' }}</span>
+        </div>
+        <button type="button"
+                class="btn-toggle-seen"
+                [class.is-seen]="n.isSeen"
+                (click)="toggleSeen(n)">
+          <i class="bi" [class.bi-eye]="!n.isSeen" [class.bi-eye-slash]="n.isSeen"></i>
+          {{ n.isSeen ? 'Mark Not Seen' : 'Mark Seen' }}
+        </button>
+      </div>
+      }
+      }
+    </div>
+  </div>
+</div>
+}
+
+@if (lightbox.isOpen()) {
+<div class="global-lightbox-overlay" (click)="lightbox.close()">
+  <div class="global-lightbox-dialog" (click)="$event.stopPropagation()">
+    <button type="button" class="global-lightbox-close" (click)="lightbox.close()" aria-label="Close full image">
+      <i class="bi bi-x-lg"></i>
+    </button>
+    <div class="global-lightbox-img-wrap">
+      <img [src]="lightbox.imageUrl()" [alt]="lightbox.title()" />
+    </div>
+    @if (lightbox.title()) {
+    <div class="global-lightbox-meta">
+      <strong>{{ lightbox.title() }}</strong>
+    </div>
+    }
+  </div>
+</div>
+}

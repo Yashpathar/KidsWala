@@ -306,10 +306,10 @@ BEGIN
       AND (@BranchID IS NULL OR @BranchID = 0 OR B.BranchID = @BranchID)
       AND (@Status IS NULL OR @Status = '' OR B.BookingStatus = @Status)
       AND (@FilterUserID IS NULL OR @FilterUserID = 0 OR B.BookingCreatedBy = @FilterUserID)
-      AND (@FromDate IS NULL OR CAST(B.DeliveryDate AS DATE) >= @FromDate)
-      AND (@ToDate IS NULL OR CAST(B.DeliveryDate AS DATE) <= @ToDate)
+      AND (@FromDate IS NULL OR CAST(B.BookingDate AS DATE) >= @FromDate)
+      AND (@ToDate IS NULL OR CAST(B.BookingDate AS DATE) <= @ToDate)
       AND (@Search IS NULL OR @Search = '' OR B.BookingNo LIKE '%'+@Search+'%' OR C.FullName LIKE '%'+@Search+'%' OR EXISTS(SELECT 1 FROM tblBookingDetails BD WHERE BD.BookingID = B.BookingID AND BD.ProductCode LIKE '%'+@Search+'%'))
-    ORDER BY B.DeliveryDate DESC, B.BookingNo;
+    ORDER BY B.BookingDate DESC, B.BookingNo;
 END";
                     cmd.ExecuteNonQuery();
                 }
@@ -448,7 +448,45 @@ END";
             p.Add("FromDate", fromDate);
             p.Add("ToDate", toDate);
             p.Add("FilterUserID", filter.FilterUserID);
-            var data = await BaseDataProvider.QueryAsync<BookingListModel>("SP_GetAllBookings", p);
+            const string query = @"
+SELECT B.BookingID, B.BookingNo, C.FullName AS CustomerName,
+       STUFF((
+           SELECT ', ' + BD.ProductCode
+           FROM tblBookingDetails BD
+           WHERE BD.BookingID = B.BookingID
+           FOR XML PATH(''), TYPE
+       ).value('.', 'NVARCHAR(MAX)'), 1, 2, '') AS ProductCode,
+       STUFF((
+           SELECT ', ' + BD.ProductName
+           FROM tblBookingDetails BD
+           WHERE BD.BookingID = B.BookingID
+           FOR XML PATH(''), TYPE
+       ).value('.', 'NVARCHAR(MAX)'), 1, 2, '') AS ProductName,
+       B.BookingDate, B.DeliveryDate, B.ReturnDate,
+       B.TotalAmount, B.TotalRentAmount, B.DepositAmount, B.ExtraChargePerDay,
+       B.AdvanceAmount, B.RemainingAmount, B.BookingStatus, B.PaymentStatus,
+       B.ExtraDays, B.ExtraChargeAmount, B.DamageDeductionAmount,
+       B.FinalRefundAmount, B.FinalProfitAmount, B.CompanyID,
+       B.DeliverySession, B.ReturnSession
+FROM tblBookings B
+INNER JOIN tblCustomers C ON B.CustomerID = C.CustomerID
+WHERE B.IsDeleted = 0
+  AND (@CompanyID IS NULL OR @CompanyID = 0 OR B.CompanyID = @CompanyID)
+  AND (@BranchID IS NULL OR @BranchID = 0 OR B.BranchID = @BranchID)
+  AND (@Status IS NULL OR @Status = '' OR B.BookingStatus = @Status)
+  AND (@FilterUserID IS NULL OR @FilterUserID = 0 OR B.BookingCreatedBy = @FilterUserID)
+  AND (@FromDate IS NULL OR B.BookingDate >= @FromDate)
+  AND (@ToDate IS NULL OR B.BookingDate < DATEADD(DAY, 1, @ToDate))
+  AND (@Search IS NULL OR @Search = '' OR B.BookingNo LIKE '%'+@Search+'%'
+       OR C.FullName LIKE '%'+@Search+'%'
+       OR EXISTS (
+           SELECT 1
+           FROM tblBookingDetails BD
+           WHERE BD.BookingID = B.BookingID AND BD.ProductCode LIKE '%'+@Search+'%'
+       ))
+ORDER BY B.BookingDate DESC, B.BookingNo;";
+            using var conn = new Microsoft.Data.SqlClient.SqlConnection(AppConfiguration.ConnectionString);
+            var data = (await conn.QueryAsync<BookingListModel>(query, p)).ToList();
             result.Success = true;
             result.Message = "Bookings retrieved";
             result.Data = data;

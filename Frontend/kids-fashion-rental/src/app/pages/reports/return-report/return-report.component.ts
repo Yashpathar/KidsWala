@@ -5,6 +5,7 @@ import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { BookingReturnService } from '../../../core/services/booking-return.service';
 import { AlertService } from '../../../core/services/alert.service';
+import { ImageLightboxService } from '../../../core/services/image-lightbox.service';
 import { computeReturnRefund } from '../../../core/utils/booking-return.util';
 import { normalizeRow, normalizeRows, pickField, pickId } from '../../../core/models/api.models';
 import { environment } from '../../../../environments/environment';
@@ -42,6 +43,7 @@ export class ReturnReportComponent implements OnInit {
   private auth = inject(AuthService);
   private returnService = inject(BookingReturnService);
   private alert = inject(AlertService);
+  lightbox = inject(ImageLightboxService);
 
   rows: ReturnReportRow[] = [];
   fromDate = new Date().toISOString().substring(0, 10);
