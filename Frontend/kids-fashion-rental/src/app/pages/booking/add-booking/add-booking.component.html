@@ -1,7 +1,7 @@
 <div class="page-header flex-between booking-header anim-fade-in">
   <div>
     <h2>{{ isEditMode ? 'Edit Rental Booking' : 'Add New Booking' }}</h2>
-    <p class="breadcrumb">{{ isEditMode ? ('Editing #' + (bookingNo || editBookingId)) : 'Create new rental booking' }}</p>
+    <p class="breadcrumb"><a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a> / BOOKING / <strong>{{ isEditMode ? ('Editing #' + (bookingNo || editBookingId)) : 'Add Booking' }}</strong></p>
   </div>
   <div class="header-actions">
     <a routerLink="/booking/list" class="btn-outline"><i class="bi bi-arrow-left"></i> <span>Back</span></a>
@@ -205,25 +205,35 @@
 
               @if (selectedIsFullSet) {
                 <div class="row-2 pair-sizes-row">
-                  <div>
+                  <div class="pair-field-group">
                     <label>Top / Blazer Code *</label>
                     <input [(ngModel)]="selectedTopCode" [ngModelOptions]="{ standalone: true }" placeholder="e.g. BL-15-1" />
-                    <small class="code-lbl">Size: <input [(ngModel)]="selectedTopSize" [ngModelOptions]="{ standalone: true }" placeholder="Size" style="width:60px; display:inline-block; padding:2px 4px;" /></small>
+                    <div class="code-lbl">
+                      <span>Size:</span>
+                      <input [(ngModel)]="selectedTopSize" [ngModelOptions]="{ standalone: true }" placeholder="Size" />
+                    </div>
                   </div>
-                  <div>
+                  <div class="pair-field-group">
                     <label>Bottom / Pant Code *</label>
                     <input [(ngModel)]="selectedBottomCode" [ngModelOptions]="{ standalone: true }" placeholder="e.g. BL-15P-1" />
-                    <small class="code-lbl">Size: <input [(ngModel)]="selectedBottomSize" [ngModelOptions]="{ standalone: true }" placeholder="Size" style="width:60px; display:inline-block; padding:2px 4px;" /></small>
+                    <div class="code-lbl">
+                      <span>Size:</span>
+                      <input [(ngModel)]="selectedBottomSize" [ngModelOptions]="{ standalone: true }" placeholder="Size" />
+                    </div>
                   </div>
                 </div>
 
                 <div class="pair-availability-tags anim-fade-in">
-                  <span class="tag-status ok">
-                    <i class="bi bi-tag-fill"></i> Top Code: <b>{{ computedTopCode }}</b> (Size {{ selectedTopSize || selectedProduct.size || '-' }})
-                  </span>
-                  <span class="tag-status ok">
-                    <i class="bi bi-tag-fill"></i> Bottom Code: <b>{{ computedBottomCode }}</b> (Size {{ selectedBottomSize || selectedProduct.size || '-' }})
-                  </span>
+                  <div class="tag-status ok">
+                    <i class="bi bi-tag-fill"></i>
+                    <span class="tag-text">Top Code: <b>{{ computedTopCode }}</b></span>
+                    <span class="size-chip">Size {{ selectedTopSize || selectedProduct.size || '-' }}</span>
+                  </div>
+                  <div class="tag-status ok">
+                    <i class="bi bi-tag-fill"></i>
+                    <span class="tag-text">Bottom Code: <b>{{ computedBottomCode }}</b></span>
+                    <span class="size-chip">Size {{ selectedBottomSize || selectedProduct.size || '-' }}</span>
+                  </div>
                 </div>
               }
             </div>

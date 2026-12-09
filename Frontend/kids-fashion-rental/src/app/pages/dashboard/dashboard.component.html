@@ -1,4 +1,4 @@
-<div class="dashboard-page slide-up">
+<div class="dashboard-page">
   <!-- Hero Page Header -->
   <div class="dashboard-hero ui-card">
     <div class="hero-content">
@@ -15,6 +15,36 @@
         <i class="bi bi-calendar3"></i>
         <span>{{ todayDate | date:'EEEE, d MMM yyyy' }}</span>
       </div>
+      @if (auth.canViewMenu('bookingCalendar')) {
+        <a routerLink="/booking/calendar" class="btn-hero-ghost" title="Delivery & Return Calendar">
+          <i class="bi bi-calendar3"></i>
+          <span>Calendar</span>
+        </a>
+      }
+      @if (auth.canViewMenu('availabilityCheck')) {
+        <a routerLink="/booking/availability-check" class="btn-hero-ghost">
+          <i class="bi bi-calendar-check"></i>
+          <span>Check Availability</span>
+        </a>
+      }
+      @if (auth.canViewAnyMenu(['billSearch', 'bookingList', 'bookingAdd'])) {
+        <button type="button" class="btn-hero-ghost btn-hero-bill" (click)="openBillModal()">
+          <i class="bi bi-receipt-cutoff"></i>
+          <span>Search Bill</span>
+        </button>
+      }
+      @if (auth.canViewMenu('staffAttendance')) {
+        <a routerLink="/system/attendance" class="btn-hero-ghost" title="Staff Punch In / Out & Booking Count">
+          <i class="bi bi-fingerprint"></i>
+          <span>Punch In/Out</span>
+        </a>
+      }
+      @if (auth.canViewMenu('systemBackup')) {
+        <a routerLink="/system/backup" class="btn-hero-ghost" title="System Data Backup">
+          <i class="bi bi-cloud-arrow-down-fill"></i>
+          <span>Backup</span>
+        </a>
+      }
       @if (auth.canViewMenu('bookingAdd')) {
         <a routerLink="/booking/add" class="btn-primary">
           <i class="bi bi-plus-circle-fill"></i>
@@ -27,30 +57,33 @@
   <!-- Platform Admin Stats (Super Admin) -->
   @if (auth.isPlatformAdmin() && counts['totalCompanies']) {
     <div class="kpi-grid platform-kpi mt-3">
-      <div class="kpi-card ui-card operational">
-        <div class="kpi-icon blue"><i class="bi bi-building"></i></div>
+      <a routerLink="/masters/company" class="kpi-card ui-card operational stagger-item" style="--i: 0">
+        <div class="kpi-icon navy"><i class="bi bi-building"></i></div>
         <div class="kpi-body">
           <span>Total Companies</span>
           <h3>{{ counts['totalCompanies'] }}</h3>
           <em class="sub positive">Registered</em>
         </div>
-      </div>
-      <div class="kpi-card ui-card operational">
-        <div class="kpi-icon blue"><i class="bi bi-shop"></i></div>
+        <i class="bi bi-arrow-up-right kpi-arrow"></i>
+      </a>
+      <a routerLink="/masters/branch" class="kpi-card ui-card operational stagger-item" style="--i: 1">
+        <div class="kpi-icon navy"><i class="bi bi-shop"></i></div>
         <div class="kpi-body">
           <span>Active Branches</span>
           <h3>{{ counts['totalBranches'] }}</h3>
           <em class="sub accent">Across system</em>
         </div>
-      </div>
-      <div class="kpi-card ui-card operational">
-        <div class="kpi-icon blue"><i class="bi bi-people-fill"></i></div>
+        <i class="bi bi-arrow-up-right kpi-arrow"></i>
+      </a>
+      <a routerLink="/masters/user" class="kpi-card ui-card operational stagger-item" style="--i: 2">
+        <div class="kpi-icon navy"><i class="bi bi-people-fill"></i></div>
         <div class="kpi-body">
           <span>Total Users</span>
           <h3>{{ counts['totalUsers'] }}</h3>
           <em class="sub positive">Active staff</em>
         </div>
-      </div>
+        <i class="bi bi-arrow-up-right kpi-arrow"></i>
+      </a>
     </div>
   }
 
@@ -71,42 +104,43 @@
     <div class="charts-row mt-3">
       <div class="ui-card chart-skeleton skeleton"></div>
       <div class="ui-card chart-skeleton skeleton"></div>
+      <div class="ui-card chart-skeleton skeleton"></div>
     </div>
   } @else {
     <!-- Primary KPI Grid -->
     <div class="kpi-grid">
-      <div class="kpi-card ui-card operational">
-        <div class="kpi-icon blue"><i class="bi bi-journal-check"></i></div>
+      <a routerLink="/booking/list" class="kpi-card ui-card operational stagger-item" style="--i: 0">
+        <div class="kpi-icon navy"><i class="bi bi-journal-check"></i></div>
         <div class="kpi-body">
           <span>Total Bookings</span>
           <h3>{{ counts['totalBookings'] || 0 }}</h3>
           <em class="sub">All time orders</em>
         </div>
         <i class="bi bi-arrow-up-right kpi-arrow"></i>
-      </div>
+      </a>
 
-      <div class="kpi-card ui-card operational">
-        <div class="kpi-icon blue"><i class="bi bi-truck"></i></div>
+      <a routerLink="/reports/delivery" class="kpi-card ui-card gold-accent stagger-item" style="--i: 1">
+        <div class="kpi-icon gold"><i class="bi bi-truck"></i></div>
         <div class="kpi-body">
           <span>Today Delivery</span>
           <h3>{{ counts['todayDeliveries'] || 0 }}</h3>
           <em class="sub accent">Scheduled today</em>
         </div>
         <i class="bi bi-arrow-up-right kpi-arrow"></i>
-      </div>
+      </a>
 
-      <div class="kpi-card ui-card operational">
-        <div class="kpi-icon blue"><i class="bi bi-arrow-return-left"></i></div>
+      <a routerLink="/reports/return" class="kpi-card ui-card operational stagger-item" style="--i: 2">
+        <div class="kpi-icon navy"><i class="bi bi-arrow-return-left"></i></div>
         <div class="kpi-body">
           <span>Today Return</span>
           <h3>{{ counts['todayReturns'] || 0 }}</h3>
           <em class="sub accent">Due for return</em>
         </div>
         <i class="bi bi-arrow-up-right kpi-arrow"></i>
-      </div>
+      </a>
 
       @if (!auth.isBranchStaff()) {
-        <div class="kpi-card ui-card due-money">
+        <a routerLink="/reports/payments" class="kpi-card ui-card due-money stagger-item" style="--i: 3">
           <div class="kpi-icon red"><i class="bi bi-currency-rupee"></i></div>
           <div class="kpi-body">
             <span>Pending Payments</span>
@@ -114,31 +148,29 @@
             <em class="sub warn">Balance due</em>
           </div>
           <i class="bi bi-arrow-up-right kpi-arrow"></i>
-        </div>
-      }
+        </a>
 
-      @if (!auth.isBranchStaff()) {
-        <div class="kpi-card ui-card highlight-deposit">
-          <div class="kpi-icon indigo"><i class="bi bi-shield-lock-fill"></i></div>
+        <a routerLink="/booking/list" class="kpi-card ui-card highlight-deposit stagger-item" style="--i: 4">
+          <div class="kpi-icon gold"><i class="bi bi-shield-lock-fill"></i></div>
           <div class="kpi-body">
             <span>Pending Deposit</span>
             <h3>{{ counts['pendingDeposit'] | currency:'INR':'symbol':'1.0-0' }}</h3>
             <em class="sub">Held on active rentals</em>
           </div>
           <i class="bi bi-arrow-up-right kpi-arrow"></i>
-        </div>
+        </a>
 
-        <div class="kpi-card ui-card highlight-refund">
+        <a routerLink="/reports/return" class="kpi-card ui-card highlight-refund stagger-item" style="--i: 5">
           <div class="kpi-icon teal"><i class="bi bi-wallet2"></i></div>
           <div class="kpi-body">
             <span>Refund Deposit</span>
             <h3>{{ counts['refundDepositAmount'] | currency:'INR':'symbol':'1.0-0' }}</h3>
-            <em class="sub accent">Refund due today</em>
+            <em class="sub positive">Refund due today</em>
           </div>
           <i class="bi bi-arrow-up-right kpi-arrow"></i>
-        </div>
+        </a>
 
-        <div class="kpi-card ui-card positive-money">
+        <a routerLink="/reports/payments" class="kpi-card ui-card positive-money stagger-item" style="--i: 6">
           <div class="kpi-icon emerald"><i class="bi bi-graph-up-arrow"></i></div>
           <div class="kpi-body">
             <span>Total Income</span>
@@ -146,9 +178,9 @@
             <em class="sub positive">Gross collected</em>
           </div>
           <i class="bi bi-arrow-up-right kpi-arrow"></i>
-        </div>
+        </a>
 
-        <div class="kpi-card ui-card warning-money">
+        <a routerLink="/reports" class="kpi-card ui-card warning-money stagger-item" style="--i: 7">
           <div class="kpi-icon orange"><i class="bi bi-receipt"></i></div>
           <div class="kpi-body">
             <span>Total Expenses</span>
@@ -156,36 +188,36 @@
             <em class="sub warn">Refunds & costs</em>
           </div>
           <i class="bi bi-arrow-up-right kpi-arrow"></i>
-        </div>
+        </a>
 
-        <div class="kpi-card ui-card positive-money">
-          <div class="kpi-icon purple"><i class="bi bi-piggy-bank-fill"></i></div>
+        <a routerLink="/reports" class="kpi-card ui-card positive-money stagger-item" style="--i: 8">
+          <div class="kpi-icon gold"><i class="bi bi-piggy-bank-fill"></i></div>
           <div class="kpi-body">
             <span>Net Profit</span>
             <h3>{{ counts['netProfit'] | currency:'INR':'symbol':'1.0-0' }}</h3>
             <em class="sub positive">Income − Expenses</em>
           </div>
           <i class="bi bi-arrow-up-right kpi-arrow"></i>
-        </div>
+        </a>
       }
 
-      <div class="kpi-card ui-card operational">
-        <div class="kpi-icon blue"><i class="bi bi-bag-check-fill"></i></div>
+      <a routerLink="/masters/product" class="kpi-card ui-card operational stagger-item" style="--i: 9">
+        <div class="kpi-icon navy"><i class="bi bi-bag-check-fill"></i></div>
         <div class="kpi-body">
           <span>Available Products</span>
           <h3>{{ counts['availableProducts'] || 0 }}</h3>
           <em class="sub accent">Ready to rent</em>
         </div>
         <i class="bi bi-arrow-up-right kpi-arrow"></i>
-      </div>
+      </a>
     </div>
 
     <!-- Analytics Charts Row -->
     <div class="charts-row">
-      <div class="ui-card chart-card chart-wide">
+      <div class="ui-card chart-card chart-wide stagger-item" style="--i: 3">
         <div class="chart-head">
           <div class="title-wrap">
-            <i class="bi bi-bar-chart-line-fill header-icon"></i>
+            <span class="header-icon-box"><i class="bi bi-bar-chart-line-fill"></i></span>
             <div>
               <h4>Monthly Income Overview</h4>
               <small class="text-muted">Revenue stream trends over time</small>
@@ -198,10 +230,10 @@
         </div>
       </div>
 
-      <div class="ui-card chart-card chart-status-bar">
+      <div class="ui-card chart-card chart-status-bar stagger-item" style="--i: 4">
         <div class="chart-head">
           <div class="title-wrap">
-            <i class="bi bi-bar-chart-fill header-icon"></i>
+            <span class="header-icon-box navy"><i class="bi bi-bar-chart-fill"></i></span>
             <div>
               <h4>Booking Overview</h4>
               <small class="text-muted">Status breakdown · {{ statusTotal }} total</small>
@@ -213,10 +245,10 @@
         </div>
       </div>
 
-      <div class="ui-card chart-card top-products">
+      <div class="ui-card chart-card top-products stagger-item" style="--i: 5">
         <div class="chart-head">
           <div class="title-wrap">
-            <i class="bi bi-trophy-fill header-icon gold"></i>
+            <span class="header-icon-box gold"><i class="bi bi-trophy-fill"></i></span>
             <div>
               <h4>Top Rental Items</h4>
               <small class="text-muted">Most popular choices</small>
@@ -250,7 +282,7 @@
 
     <!-- Data Tables Row -->
     <div class="tables-row">
-      <div class="ui-card table-widget">
+      <div class="ui-card table-widget stagger-item" style="--i: 6">
         <div class="widget-head">
           <h4><i class="bi bi-truck-flatbed"></i> Today Deliveries</h4>
           <span class="count-pill">{{ todayDeliveries.length }} orders</span>
@@ -272,7 +304,11 @@
               }
               @for (r of todayDeliveries; track r['bookingNo']) {
                 <tr>
-                  <td><strong class="code-link">{{ r['bookingNo'] }}</strong></td>
+                  <td>
+                    <button type="button" class="code-link-btn" (click)="openBillModal(asStr(r['bookingNo']))" title="View bill details">
+                      {{ r['bookingNo'] }}
+                    </button>
+                  </td>
                   <td>{{ r['customerName'] }}</td>
                   <td>{{ r['productName'] }}</td>
                   <td>{{ $any(r['deliveryDate']) | date:'dd-MM-yyyy' }}</td>
@@ -289,7 +325,7 @@
         <a routerLink="/reports/delivery" class="view-all">View All Deliveries <i class="bi bi-arrow-right"></i></a>
       </div>
 
-      <div class="ui-card table-widget">
+      <div class="ui-card table-widget stagger-item" style="--i: 7">
         <div class="widget-head">
           <h4><i class="bi bi-arrow-return-left"></i> Today Returns</h4>
           <span class="count-pill">{{ todayReturns.length }} returns</span>
@@ -311,7 +347,11 @@
               }
               @for (r of todayReturns; track r['bookingNo']) {
                 <tr>
-                  <td><strong class="code-link">{{ r['bookingNo'] }}</strong></td>
+                  <td>
+                    <button type="button" class="code-link-btn" (click)="openBillModal(asStr(r['bookingNo']))" title="View bill details">
+                      {{ r['bookingNo'] }}
+                    </button>
+                  </td>
                   <td>{{ r['customerName'] }}</td>
                   <td>{{ r['productName'] }}</td>
                   <td>{{ $any(r['depositAmount']) | currency:'INR':'symbol':'1.0-0' }}</td>
@@ -330,3 +370,9 @@
     </div>
   }
 </div>
+
+<app-bill-search-modal
+  [open]="billModalOpen"
+  [initialBillNo]="selectedBillNo"
+  (closed)="closeBillModal()">
+</app-bill-search-modal>

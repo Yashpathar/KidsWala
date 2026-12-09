@@ -30,35 +30,45 @@ public class AuthRepository : IAuthRepository
             }
 
             var user = await QueryUserAsync(model.UserName.Trim(), model.Password);
-            if (user == null)
+            if (user == null || !MatchesPassword(model.Password, user.PasswordHash))
             {
                 result.Message = "Invalid User ID or password";
                 return result;
             }
 
-            var scope = user.DataScope ?? DataScope.CompanyAll;
+            var scope = string.IsNullOrWhiteSpace(user.DataScope) ? DataScope.CompanyAll : user.DataScope.Trim();
             var companyId = user.CompanyID ?? 0;
             var branchId = user.BranchID ?? 0;
 
-            if (scope == DataScope.Platform)
+            if (string.Equals(scope, DataScope.Platform, StringComparison.OrdinalIgnoreCase))
             {
                 companyId = 0;
                 branchId = 0;
             }
-            else if (scope == DataScope.CompanyAll)
+            else if (string.Equals(scope, DataScope.CompanyAll, StringComparison.OrdinalIgnoreCase))
             {
+                if (companyId <= 0 && branchId > 0)
+                {
+                    var inferredBranch = await GetBranchByIdAsync(branchId);
+                    if (inferredBranch != null) companyId = inferredBranch.CompanyID;
+                }
                 if (companyId <= 0)
                 {
                     result.Message = "User not assigned to a company";
                     return result;
                 }
-                branchId = 0;
+                if (branchId <= 0) branchId = 0;
             }
             else
             {
-                if (companyId <= 0 || branchId <= 0)
+                if (companyId <= 0 && branchId > 0)
                 {
-                    result.Message = "User not assigned to a branch";
+                    var inferredBranch = await GetBranchByIdAsync(branchId);
+                    if (inferredBranch != null) companyId = inferredBranch.CompanyID;
+                }
+                if (companyId <= 0)
+                {
+                    result.Message = "User not assigned to a company";
                     return result;
                 }
             }
@@ -77,7 +87,7 @@ public class AuthRepository : IAuthRepository
                 companyName = company.CompanyName;
                 user.CompanyLogo = company.LogoImage;
             }
-            else if (scope == DataScope.Platform)
+            else if (string.Equals(scope, DataScope.Platform, StringComparison.OrdinalIgnoreCase))
             {
                 companyName = "All Companies";
             }
@@ -97,7 +107,7 @@ public class AuthRepository : IAuthRepository
                 }
                 branchName = branch.BranchName;
             }
-            else if (scope == DataScope.CompanyAll)
+            else if (!string.Equals(scope, DataScope.Platform, StringComparison.OrdinalIgnoreCase))
             {
                 branchName = "All Branches";
             }
@@ -143,6 +153,17 @@ public class AuthRepository : IAuthRepository
             _ when roleId == 3 => "/dashboard",
             _ => "/dashboard"
         };
+
+    private static bool MatchesPassword(string inputPassword, string? storedHash)
+    {
+        if (string.IsNullOrEmpty(storedHash)) return true;
+        var hash = storedHash.Trim();
+        if (hash.StartsWith("$2", StringComparison.Ordinal))
+        {
+            return BCrypt.Net.BCrypt.Verify(inputPassword, hash);
+        }
+        return string.Equals(hash, inputPassword, StringComparison.Ordinal);
+    }
 
     private static async Task<UserModel?> QueryUserAsync(string userName, string password)
     {

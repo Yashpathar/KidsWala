@@ -37,7 +37,9 @@ public class BookingRepository : IBookingRepository
                         IF COL_LENGTH('tblBookings', 'DeliverySession') IS NULL
                             ALTER TABLE tblBookings ADD DeliverySession VARCHAR(20) NULL;
                         IF COL_LENGTH('tblBookings', 'ReturnSession') IS NULL
-                            ALTER TABLE tblBookings ADD ReturnSession VARCHAR(20) NULL;";
+                            ALTER TABLE tblBookings ADD ReturnSession VARCHAR(20) NULL;
+                        IF COL_LENGTH('tblBookings', 'DamageImage') IS NULL
+                            ALTER TABLE tblBookings ADD DamageImage NVARCHAR(MAX) NULL;";
                     cmd.ExecuteNonQuery();
                 }
 
@@ -298,9 +300,11 @@ BEGIN
            B.TotalAmount, B.TotalRentAmount, B.DepositAmount, B.ExtraChargePerDay, B.DamageDeductionAmount,
            B.AdvanceAmount, B.RemainingAmount, B.BookingStatus, B.PaymentStatus,
            B.ExtraDays, B.ExtraChargeAmount, B.FinalRefundAmount, B.FinalProfitAmount, B.CompanyID,
+           B.BookingCreatedBy, ISNULL(U.FullName, U.Username) AS BookedByName,
            B.DeliverySession, B.ReturnSession
     FROM tblBookings B
     INNER JOIN tblCustomers C ON B.CustomerID = C.CustomerID
+    LEFT JOIN tblUsers U ON B.BookingCreatedBy = U.UserID
     WHERE B.IsDeleted = 0
       AND (@CompanyID IS NULL OR @CompanyID = 0 OR B.CompanyID = @CompanyID)
       AND (@BranchID IS NULL OR @BranchID = 0 OR B.BranchID = @BranchID)
@@ -389,7 +393,8 @@ BEGIN
            B.FinalProfitAmount,
            B.DeliverySession,
            B.ReturnSession,
-           B.ActualReturnDate
+           B.ActualReturnDate,
+           B.DamageImage
     FROM tblBookings B
     INNER JOIN tblCustomers C ON B.CustomerID = C.CustomerID
     LEFT JOIN tblBookingDetails BD ON B.BookingID = BD.BookingID
@@ -402,7 +407,7 @@ BEGIN
     GROUP BY B.BookingID, B.BookingNo, C.FullName, B.ReturnDate, B.DepositAmount,
              B.ExtraChargePerDay, B.BookingStatus, B.ExtraDays, B.ExtraChargeAmount,
              B.DamageDeductionAmount, B.FinalRefundAmount, B.FinalProfitAmount,
-             B.DeliverySession, B.ReturnSession, B.ActualReturnDate
+             B.DeliverySession, B.ReturnSession, B.ActualReturnDate, B.DamageImage
     ORDER BY B.ReturnDate ASC, B.BookingNo;
 END";
                     cmd.ExecuteNonQuery();
@@ -462,14 +467,16 @@ SELECT B.BookingID, B.BookingNo, C.FullName AS CustomerName,
            WHERE BD.BookingID = B.BookingID
            FOR XML PATH(''), TYPE
        ).value('.', 'NVARCHAR(MAX)'), 1, 2, '') AS ProductName,
-       B.BookingDate, B.DeliveryDate, B.ReturnDate,
+       B.BookingDate, B.DeliveryDate, B.ReturnDate, B.ActualReturnDate,
        B.TotalAmount, B.TotalRentAmount, B.DepositAmount, B.ExtraChargePerDay,
        B.AdvanceAmount, B.RemainingAmount, B.BookingStatus, B.PaymentStatus,
        B.ExtraDays, B.ExtraChargeAmount, B.DamageDeductionAmount,
        B.FinalRefundAmount, B.FinalProfitAmount, B.CompanyID,
-       B.DeliverySession, B.ReturnSession
+       B.BookingCreatedBy, ISNULL(U.FullName, U.Username) AS BookedByName,
+       B.DeliverySession, B.ReturnSession, B.DamageImage, B.Notes
 FROM tblBookings B
 INNER JOIN tblCustomers C ON B.CustomerID = C.CustomerID
+LEFT JOIN tblUsers U ON B.BookingCreatedBy = U.UserID
 WHERE B.IsDeleted = 0
   AND (@CompanyID IS NULL OR @CompanyID = 0 OR B.CompanyID = @CompanyID)
   AND (@BranchID IS NULL OR @BranchID = 0 OR B.BranchID = @BranchID)
@@ -511,6 +518,138 @@ ORDER BY B.BookingDate DESC, B.BookingNo;";
             result.Data = new { header, items, payments };
         }
         catch (Exception ex) { result.Message = ex.Message; }
+        return result;
+    }
+
+    public async Task<ApiResult> GetByBillNoAsync(string billNo, ReportFilterModel filter)
+    {
+        var result = new ApiResult();
+        try
+        {
+            var cleaned = (billNo ?? string.Empty).Trim().TrimStart('#').Trim();
+            if (string.IsNullOrWhiteSpace(cleaned))
+            {
+                result.Message = "Please enter a valid bill number.";
+                return result;
+            }
+
+            var p = new DynamicParameters();
+            p.Add("BillNo", cleaned);
+            p.Add("CompanyID", filter.CompanyID);
+            p.Add("BranchID", filter.BranchID);
+            p.Add("FilterUserID", filter.FilterUserID);
+
+            const string sql = @"
+DECLARE @FoundBookingID INT;
+
+SELECT TOP 1 @FoundBookingID = B.BookingID
+FROM tblBookings B
+WHERE B.IsDeleted = 0
+  AND (@CompanyID IS NULL OR @CompanyID = 0 OR B.CompanyID = @CompanyID)
+  AND (@BranchID IS NULL OR @BranchID = 0 OR B.BranchID = @BranchID)
+  AND (@FilterUserID IS NULL OR @FilterUserID = 0 OR B.BookingCreatedBy = @FilterUserID)
+  AND (
+      UPPER(LTRIM(RTRIM(B.BookingNo))) = UPPER(@BillNo)
+      OR (UPPER(@BillNo) NOT LIKE 'BK%' AND UPPER(LTRIM(RTRIM(B.BookingNo))) = UPPER('BK' + @BillNo))
+  )
+ORDER BY CASE WHEN UPPER(LTRIM(RTRIM(B.BookingNo))) = UPPER(@BillNo) THEN 0 ELSE 1 END, B.BookingID DESC;
+
+SELECT B.*,
+       C.FullName AS CustomerName, C.ContactNo1, C.ContactNo2, C.Address, C.City, C.Notes AS CustomerNotes,
+       U.FullName AS CreatedByName,
+       CMP.CompanyName, CMP.MobileNo AS CompanyMobile, CMP.Email AS CompanyEmail,
+       CMP.Address AS CompanyAddress, CMP.GSTNo AS CompanyGSTNo, CMP.LogoImage AS CompanyLogo,
+       BR.BranchName, BR.BranchCode, BR.MobileNo AS BranchMobile, BR.Address AS BranchAddress
+FROM tblBookings B
+INNER JOIN tblCustomers C ON B.CustomerID = C.CustomerID
+LEFT JOIN tblUsers U ON B.BookingCreatedBy = U.UserID
+LEFT JOIN tblCompany CMP ON B.CompanyID = CMP.CompanyID
+LEFT JOIN tblBranch BR ON B.BranchID = BR.BranchID
+WHERE B.BookingID = @FoundBookingID;
+
+SELECT BD.*,
+       P.ProductImage, P.StandardRentalDays, P.CategoryName, P.AgeGroup,
+       P.RentAmount AS CatalogRentAmount, P.DepositAmount AS CatalogDepositAmount,
+       P.ExtraChargePerDay AS CatalogExtraChargePerDay
+FROM tblBookingDetails BD
+LEFT JOIN tblProducts P ON BD.ProductID = P.ProductID
+WHERE BD.BookingID = @FoundBookingID
+ORDER BY BD.BookingDetailID;
+
+SELECT Pay.*,
+       PU.FullName AS CollectedByName
+FROM tblPayments Pay
+LEFT JOIN tblUsers PU ON Pay.CreatedBy = PU.UserID
+WHERE Pay.BookingID = @FoundBookingID
+ORDER BY Pay.PaymentDate DESC, Pay.PaymentID DESC;";
+
+            using var conn = new Microsoft.Data.SqlClient.SqlConnection(AppConfiguration.ConnectionString);
+            using var multi = await conn.QueryMultipleAsync(sql, p);
+            var header = await multi.ReadFirstOrDefaultAsync<object>();
+            var items = (await multi.ReadAsync<object>()).ToList();
+            var payments = (await multi.ReadAsync<object>()).ToList();
+
+            if (header == null)
+            {
+                result.Success = false;
+                result.Message = $"No bill found for bill number \"{cleaned}\".";
+                return result;
+            }
+
+            result.Success = true;
+            result.Message = "Bill details retrieved";
+            result.Data = new { header, items, payments };
+        }
+        catch (Exception ex)
+        {
+            result.Success = false;
+            result.Message = ex.Message;
+        }
+        return result;
+    }
+
+    public async Task<ApiResult> GetBillSuggestionsAsync(string? query, ReportFilterModel filter)
+    {
+        var result = new ApiResult();
+        try
+        {
+            var cleaned = (query ?? string.Empty).Trim().TrimStart('#').Trim();
+            var p = new DynamicParameters();
+            p.Add("Q", cleaned);
+            p.Add("CompanyID", filter.CompanyID);
+            p.Add("BranchID", filter.BranchID);
+            p.Add("FilterUserID", filter.FilterUserID);
+
+            const string sql = @"
+SELECT TOP 10
+       B.BookingID, B.BookingNo, B.BookingDate, B.DeliveryDate, B.ReturnDate,
+       B.BookingStatus, B.PaymentStatus, B.TotalAmount,
+       C.FullName AS CustomerName, C.ContactNo1
+FROM tblBookings B
+INNER JOIN tblCustomers C ON B.CustomerID = C.CustomerID
+WHERE B.IsDeleted = 0
+  AND (@CompanyID IS NULL OR @CompanyID = 0 OR B.CompanyID = @CompanyID)
+  AND (@BranchID IS NULL OR @BranchID = 0 OR B.BranchID = @BranchID)
+  AND (@FilterUserID IS NULL OR @FilterUserID = 0 OR B.BookingCreatedBy = @FilterUserID)
+  AND (
+      @Q = ''
+      OR B.BookingNo LIKE '%' + @Q + '%'
+      OR C.FullName LIKE '%' + @Q + '%'
+      OR C.ContactNo1 LIKE '%' + @Q + '%'
+  )
+ORDER BY CASE WHEN UPPER(B.BookingNo) LIKE UPPER(@Q) + '%' THEN 0 ELSE 1 END, B.BookingID DESC;";
+
+            using var conn = new Microsoft.Data.SqlClient.SqlConnection(AppConfiguration.ConnectionString);
+            var rows = (await conn.QueryAsync<object>(sql, p)).ToList();
+            result.Success = true;
+            result.Message = "Suggestions retrieved";
+            result.Data = rows;
+        }
+        catch (Exception ex)
+        {
+            result.Success = false;
+            result.Message = ex.Message;
+        }
         return result;
     }
 
@@ -642,10 +781,30 @@ ORDER BY B.BookingDate DESC, B.BookingNo;";
             p.Add("ActualReturnDate", model.ActualReturnDate.Date);
             p.Add("DamageDeductionAmount", model.DamageDeductionAmount);
             p.Add("ReturnNotes", model.ReturnNotes);
+            p.Add("DamageImage", model.DamageImage);
             var response = await BaseDataProvider.QuerySingleAsync<SpResponse>("SP_ProcessReturn", p);
             result.Success = response?.Success == 1;
             result.Message = response?.Message ?? (result.Success ? "Return processed" : "Return failed");
             result.Data = response;
+        }
+        catch (Exception ex) { result.Message = ex.Message; }
+        return result;
+    }
+
+    public async Task<ApiResult> UpdateDamageImageAsync(DamagePicUpdateModel model)
+    {
+        var result = new ApiResult();
+        try
+        {
+            const string sql = @"
+UPDATE tblBookings
+SET DamageImage = NULLIF(LTRIM(RTRIM(@DamageImage)), '')
+WHERE BookingID = @BookingID AND IsDeleted = 0;";
+            using var conn = new Microsoft.Data.SqlClient.SqlConnection(AppConfiguration.ConnectionString);
+            var rows = await conn.ExecuteAsync(sql, new { model.BookingID, model.DamageImage });
+            result.Success = rows > 0;
+            result.Message = result.Success ? "Damage photos updated" : "Booking not found";
+            result.Data = new { model.BookingID, model.DamageImage };
         }
         catch (Exception ex) { result.Message = ex.Message; }
         return result;

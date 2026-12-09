@@ -1,72 +1,224 @@
-<div class="page-header flex-between">
-  <div>
-    <h2>Role Rights Master</h2>
-    <p class="breadcrumb">View · Create · Update · Delete per menu</p>
-  </div>
-  <button type="button" class="btn-primary" (click)="showAddRole = true">
-    <i class="bi bi-plus-lg"></i> Add Role
-  </button>
-</div>
-
-@if (message) { <div class="alert-success">{{ message }}</div> }
-
-<div class="ui-card rights-card">
-  <div class="toolbar">
+<div class="role-rights-page">
+  <div class="page-header flex-between">
     <div>
-      <label>Select Role</label>
-      <select [(ngModel)]="selectedRoleId" (change)="loadRights()">
-        @for (r of roles; track r.roleID) {
-          <option [ngValue]="r.roleID ?? r.RoleID">{{ r.roleName ?? r.RoleName }}</option>
-        }
-      </select>
+      <h2>Role & Rights Master</h2>
+      <p class="breadcrumb"><a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a> / PLATFORM / <strong>Role & Rights Master</strong></p>
     </div>
-    <button type="button" class="btn-primary" (click)="save()">Save Rights</button>
+    <button type="button" class="btn-primary" (click)="openAddRole()">
+      <i class="bi bi-plus-lg"></i> Add Role
+    </button>
   </div>
 
-  <div class="table-wrap">
-    <table class="rights-matrix">
-      <thead>
-        <tr>
-          <th>Menu</th>
-          <th class="center">All</th>
-          <th class="center">View</th>
-          <th class="center">Create</th>
-          <th class="center">Update</th>
-          <th class="center">Delete</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (m of menus; track m.key) {
-          <tr>
-            <td class="menu-name">{{ m.label }}</td>
-            <td class="center">
-              <input type="checkbox" [checked]="rowAllOn(m.key)" (change)="toggleRow(m.key, $any($event.target).checked)" />
-            </td>
-            <td class="center"><input type="checkbox" [(ngModel)]="rights[m.key].isView" /></td>
-            <td class="center"><input type="checkbox" [(ngModel)]="rights[m.key].isCreate" /></td>
-            <td class="center"><input type="checkbox" [(ngModel)]="rights[m.key].isUpdate" /></td>
-            <td class="center"><input type="checkbox" [(ngModel)]="rights[m.key].isDelete" /></td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-</div>
+  @if (message) { <div class="alert-success">{{ message }}</div> }
 
-@if (showAddRole) {
-  <div class="app-modal-backdrop" (click)="showAddRole = false">
-    <div class="app-modal-panel ui-card role-modal" (click)="$event.stopPropagation()">
-      <h3>Add New Role</h3>
-      <label>Role Name *</label>
-      <input [(ngModel)]="newRoleName" placeholder="e.g. Store Manager" />
-      <label>Description</label>
-      <input [(ngModel)]="newRoleDesc" placeholder="Optional" />
-      <div class="modal-actions">
-        <button type="button" class="btn-outline" (click)="showAddRole = false">Cancel</button>
-        <button type="button" class="btn-primary" (click)="addRole()" [disabled]="savingRole">
-          {{ savingRole ? 'Adding...' : 'Add Role' }}
-        </button>
+  <!-- Mode Switcher Tabs: Menu Rights Matrix | Role Master List -->
+  <div class="tab-bar">
+    <button type="button" class="tab-btn" [class.active]="activeTab === 'rights'" (click)="activeTab = 'rights'">
+      <i class="bi bi-shield-lock-fill"></i>
+      <span>Menu Rights Matrix</span>
+    </button>
+    <button type="button" class="tab-btn" [class.active]="activeTab === 'roles'" (click)="activeTab = 'roles'">
+      <i class="bi bi-shield-check"></i>
+      <span>Manage Roles ({{ roles.length }})</span>
+    </button>
+  </div>
+
+  <!-- TAB 1: MENU RIGHTS MATRIX -->
+  @if (activeTab === 'rights') {
+    <div class="ui-card rights-card">
+      <div class="toolbar">
+        <div class="role-picker-group">
+          <div>
+            <label>Select Role</label>
+            <select [(ngModel)]="selectedRoleId" (change)="loadRights()">
+              @for (r of roles; track r['roleID']) {
+                <option [ngValue]="r['roleID']">{{ r['roleName'] }}</option>
+              }
+            </select>
+          </div>
+          @if (selectedRole) {
+            <div class="selected-role-meta">
+              <span class="scope-pill"><i class="bi bi-shield-check"></i> {{ selectedRole['dataScope'] || 'CompanyAll' }}</span>
+              @if (selectedRole['description']) {
+                <small>{{ selectedRole['description'] }}</small>
+              }
+            </div>
+          }
+        </div>
+        <div class="toolbar-actions">
+          <button type="button" class="btn-outline" (click)="toggleAllMenus(!allSelected)">
+            {{ allSelected ? 'Uncheck All' : 'Select All' }}
+          </button>
+          <button type="button" class="btn-primary" (click)="save()" [disabled]="saving || loading">
+            {{ saving ? 'Saving...' : 'Save Rights' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="rights-matrix">
+          <thead>
+            <tr>
+              <th>Menu</th>
+              <th class="center">All</th>
+              <th class="center">View</th>
+              <th class="center">Create</th>
+              <th class="center">Update</th>
+              <th class="center">Delete</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of menus; track m.key) {
+              <tr>
+                <td class="menu-name">{{ m.label }}</td>
+                <td class="center">
+                  <input type="checkbox" [checked]="rowAllOn(m.key)" (change)="toggleRow(m.key, $any($event.target).checked)" />
+                </td>
+                <td class="center"><input type="checkbox" [(ngModel)]="rights[m.key].isView" /></td>
+                <td class="center"><input type="checkbox" [(ngModel)]="rights[m.key].isCreate" /></td>
+                <td class="center"><input type="checkbox" [(ngModel)]="rights[m.key].isUpdate" /></td>
+                <td class="center"><input type="checkbox" [(ngModel)]="rights[m.key].isDelete" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </div>
     </div>
-  </div>
-}
+  }
+
+  <!-- TAB 2: INTEGRATED ROLE MASTER LIST -->
+  @if (activeTab === 'roles') {
+    <div class="ui-card roles-card desktop-only">
+      <div class="table-wrap">
+        <table class="roles-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Role Name</th>
+              <th>Description</th>
+              <th>Data Scope</th>
+              <th>Status</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (!roles.length) {
+              <tr><td colspan="6" class="empty-roles">No roles found.</td></tr>
+            }
+            @for (r of roles; track r['roleID']) {
+              <tr>
+                <td><span class="id-chip">#{{ r['roleID'] }}</span></td>
+                <td>
+                  <strong>{{ r['roleName'] }}</strong>
+                  @if (isSystemRole(r)) {
+                    <span class="sys-tag">Core</span>
+                  }
+                </td>
+                <td>{{ r['description'] || '—' }}</td>
+                <td><span class="scope-pill">{{ r['dataScope'] || 'CompanyAll' }}</span></td>
+                <td>
+                  <span class="status-pill" [class.active]="r['isActive'] !== false && r['isActive'] !== 0" [class.inactive]="r['isActive'] === false || r['isActive'] === 0">
+                    {{ (r['isActive'] !== false && r['isActive'] !== 0) ? 'Active' : 'Inactive' }}
+                  </span>
+                </td>
+                <td class="text-end actions-col">
+                  <div class="role-actions">
+                    <button type="button" class="btn-act rights-btn" (click)="configureRightsForRole(r)" title="Edit Menu Rights">
+                      <i class="bi bi-shield-lock"></i><span>Rights</span>
+                    </button>
+                    <button type="button" class="btn-act edit" (click)="openEditRole(r)" title="Edit Role">
+                      <i class="bi bi-pencil"></i><span>Edit</span>
+                    </button>
+                    @if (!isSystemRole(r)) {
+                      <button type="button" class="btn-act danger" (click)="deleteRole(r)" title="Delete Role">
+                        <i class="bi bi-trash"></i><span>Delete</span>
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Mobile Cards View -->
+    <div class="mobile-only mobile-roles">
+      @for (r of roles; track r['roleID']) {
+        <div class="ui-card role-mobile-card">
+          <div class="rm-head">
+            <div class="rm-title">
+              <span class="id-chip">#{{ r['roleID'] }}</span>
+              <strong>{{ r['roleName'] }}</strong>
+              @if (isSystemRole(r)) {
+                <span class="sys-tag">Core</span>
+              }
+            </div>
+            <span class="status-pill" [class.active]="r['isActive'] !== false && r['isActive'] !== 0" [class.inactive]="r['isActive'] === false || r['isActive'] === 0">
+              {{ (r['isActive'] !== false && r['isActive'] !== 0) ? 'Active' : 'Inactive' }}
+            </span>
+          </div>
+          <p class="rm-desc">{{ r['description'] || 'No description' }}</p>
+          <div class="rm-scope">Scope: <span class="scope-pill">{{ r['dataScope'] || 'CompanyAll' }}</span></div>
+          <div class="rm-actions">
+            <button type="button" class="btn-act rights-btn" (click)="configureRightsForRole(r)">
+              <i class="bi bi-shield-lock"></i><span>Rights</span>
+            </button>
+            <button type="button" class="btn-act edit" (click)="openEditRole(r)">
+              <i class="bi bi-pencil"></i><span>Edit</span>
+            </button>
+            @if (!isSystemRole(r)) {
+              <button type="button" class="btn-act danger" (click)="deleteRole(r)">
+                <i class="bi bi-trash"></i><span>Delete</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Add / Edit Role Modal -->
+  @if (showRoleModal) {
+    <div class="app-modal-backdrop" (click)="closeRoleModal()">
+      <div class="app-modal-panel ui-card role-modal" (click)="$event.stopPropagation()">
+        <div class="rm-modal-head">
+          <h3>{{ editingRoleId > 0 ? 'Edit Role' : 'Add New Role' }}</h3>
+          <button type="button" class="rm-close" (click)="closeRoleModal()" [disabled]="savingRole">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+
+        <div class="rm-modal-body">
+          <label>Role Name *</label>
+          <input [(ngModel)]="roleName" placeholder="e.g. Store Manager" />
+
+          <label>Description</label>
+          <textarea [(ngModel)]="roleDesc" rows="2" placeholder="Optional description"></textarea>
+
+          <label>Data Scope</label>
+          <select [(ngModel)]="roleDataScope">
+            @for (opt of dataScopeOptions; track opt.value) {
+              <option [ngValue]="opt.value">{{ opt.label }}</option>
+            }
+          </select>
+
+          @if (editingRoleId > 0) {
+            <label class="active-toggle">
+              <input type="checkbox" [(ngModel)]="roleIsActive" />
+              <span>Active Role</span>
+            </label>
+          }
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" (click)="closeRoleModal()" [disabled]="savingRole">Cancel</button>
+          <button type="button" class="btn-primary" (click)="saveRole()" [disabled]="savingRole">
+            {{ savingRole ? 'Saving...' : (editingRoleId > 0 ? 'Update Role' : 'Add Role') }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

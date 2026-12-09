@@ -14,6 +14,107 @@
   }
 }
 
+.staff-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.8rem 1.15rem;
+  margin-bottom: 1rem;
+
+  .sf-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--secondary);
+    white-space: nowrap;
+
+    i { color: var(--primary-dark); }
+  }
+
+  .sf-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .sf-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    padding: 0.34rem 0.72rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-tint);
+    color: var(--secondary);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+
+    i { color: var(--primary-dark); font-size: 0.82rem; }
+
+    .sf-count {
+      display: inline-grid;
+      place-items: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 0.35rem;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      font-variant-numeric: tabular-nums;
+    }
+
+    &:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    &.active {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      border-color: var(--primary-dark);
+      color: #ffffff;
+      box-shadow: 0 4px 10px var(--primary-glow);
+
+      i { color: #ffffff; }
+
+      .sf-count {
+        background: rgba(255, 255, 255, 0.22);
+        border-color: rgba(255, 255, 255, 0.35);
+        color: #ffffff;
+      }
+    }
+  }
+}
+
+.staff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: var(--surface-tint);
+  border: 1px solid var(--border);
+  color: var(--secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  i { color: var(--primary-dark); }
+}
+
+.m-booked-by {
+  color: var(--primary-dark);
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
 .date-group {
   display: flex;
   align-items: center;
@@ -141,8 +242,10 @@
 }
 
 .flow-modal {
-  width: min(440px, 95vw);
-  &.flow-modal-lg { width: min(520px, 95vw); }
+  width: min(460px, 100%);
+  max-height: calc(100dvh - 1.5rem);
+  overflow-y: auto;
+  &.flow-modal-lg { width: min(540px, 100%); }
   padding: 1.35rem;
   h3 {
     margin: 0;
@@ -161,14 +264,14 @@
   }
   input[type='date'], input[type='number'], input[type='text'] {
     width: 100%;
-    border: 1px solid #ece8ff;
+    border: 1.5px solid var(--border);
     border-radius: 10px;
-    padding: 0.5rem;
+    padding: 0.58rem 0.8rem;
   }
 }
 
 .flow-breakdown {
-  background: #faf8ff;
+  background: var(--surface-tint);
   border-radius: 12px;
   padding: 0.75rem;
   margin: 0.75rem 0;
@@ -193,7 +296,7 @@
   input {
     flex: 1;
     text-align: center;
-    border: 1px solid #ece8ff;
+    border: 1.5px solid var(--border);
     border-radius: 8px;
     padding: 0.45rem;
   }
@@ -252,9 +355,9 @@
 
 .flow-modal textarea {
   width: 100%;
-  border: 1px solid #ece8ff;
+  border: 1.5px solid var(--border);
   border-radius: 10px;
-  padding: 0.5rem;
+  padding: 0.55rem 0.75rem;
   margin-bottom: 0.5rem;
 }
 
@@ -262,10 +365,17 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 1.25rem;
   padding-top: 1rem;
   border-top: 1px solid #e2e8f0;
+
+  @media (max-width: 576px) {
+    button {
+      flex: 1 1 130px;
+    }
+  }
 
   button {
     padding: 0.65rem 1.35rem;
@@ -361,9 +471,9 @@
 }
 
 .product-details-modal {
-  width: min(920px, 95vw) !important;
-  max-width: 95vw;
-  max-height: 90vh;
+  width: min(920px, 100%) !important;
+  max-width: 100%;
+  max-height: calc(100dvh - 1.5rem);
   display: flex;
   flex-direction: column;
   padding: 0 !important;
@@ -438,9 +548,10 @@
   }
 
   .modal-body-content {
-    padding: 1.25rem 1.5rem;
+    padding: 1.15rem 1.35rem;
     overflow-y: auto;
-    max-height: calc(90vh - 140px);
+    flex: 1;
+    min-height: 0;
   }
 
   .modal-items-wrap {

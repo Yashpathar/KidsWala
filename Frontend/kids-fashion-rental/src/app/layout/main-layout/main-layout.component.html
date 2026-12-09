@@ -94,7 +94,7 @@
       }
       }
 
-      @if (auth.canViewAnyMenu(['bookingAdd', 'bookingList', 'availabilityCheck'])) {
+      @if (auth.canViewAnyMenu(['bookingAdd', 'bookingList', 'billSearch', 'damagePics', 'bookingCalendar', 'availabilityCheck'])) {
       <p class="nav-label">BOOKING</p>
       @if (auth.canViewMenu('bookingAdd')) {
       <a routerLink="/booking/add" routerLinkActive="active" class="nav-item" (click)="closeMobileSidebar()">
@@ -106,6 +106,24 @@
       <a routerLink="/booking/list" routerLinkActive="active" class="nav-item" (click)="closeMobileSidebar()">
         <i class="bi bi-journal-text"></i>
         <span>Booking List</span>
+      </a>
+      }
+      @if (auth.canViewAnyMenu(['billSearch', 'bookingList', 'bookingAdd'])) {
+      <a routerLink="/booking/bill-search" routerLinkActive="active" class="nav-item" (click)="closeMobileSidebar()">
+        <i class="bi bi-receipt-cutoff"></i>
+        <span>Bill Search</span>
+      </a>
+      }
+      @if (auth.canViewAnyMenu(['damagePics', 'bookingList', 'bookingAdd', 'reportReturn'])) {
+      <a routerLink="/booking/damage-pics" routerLinkActive="active" class="nav-item" (click)="closeMobileSidebar()">
+        <i class="bi bi-shield-exclamation"></i>
+        <span>Damage & Penalty</span>
+      </a>
+      }
+      @if (auth.canViewMenu('bookingCalendar')) {
+      <a routerLink="/booking/calendar" routerLinkActive="active" class="nav-item" (click)="closeMobileSidebar()">
+        <i class="bi bi-calendar3"></i>
+        <span>Rental Calendar</span>
       </a>
       }
       @if (auth.canViewMenu('availabilityCheck')) {
@@ -145,6 +163,28 @@
       </a>
       }
       }
+
+      @if (auth.canViewAnyMenu(['staffAttendance', 'systemBackup', 'whatsappSettings'])) {
+      <p class="nav-label">SYSTEM</p>
+      @if (auth.canViewMenu('staffAttendance')) {
+      <a routerLink="/system/attendance" routerLinkActive="active" class="nav-item" (click)="closeMobileSidebar()">
+        <i class="bi bi-fingerprint"></i>
+        <span>Staff Attendance</span>
+      </a>
+      }
+      @if (auth.canViewMenu('systemBackup')) {
+      <a routerLink="/system/backup" routerLinkActive="active" class="nav-item" (click)="closeMobileSidebar()">
+        <i class="bi bi-cloud-arrow-down-fill"></i>
+        <span>Backup Data</span>
+      </a>
+      }
+      @if (auth.canViewMenu('whatsappSettings')) {
+      <a routerLink="/system/whatsapp" routerLinkActive="active" class="nav-item" (click)="closeMobileSidebar()">
+        <i class="bi bi-whatsapp"></i>
+        <span>WhatsApp API</span>
+      </a>
+      }
+      }
     </nav>
 
     <button type="button" class="btn-logout" (click)="auth.logout()">
@@ -158,11 +198,46 @@
       <button type="button" class="menu-btn" (click)="toggleSidebar()" aria-label="Toggle menu">
         <i class="bi bi-layout-sidebar"></i>
       </button>
+      @if (auth.canViewMenu('dashboard')) {
+      <a routerLink="/dashboard" routerLinkActive="home-active" [routerLinkActiveOptions]="{ exact: true }" class="home-nav-btn" title="Home (Dashboard)" aria-label="Home">
+        <i class="bi bi-house-door-fill"></i>
+        <span class="home-nav-text">Home</span>
+      </a>
+      }
 
       <div class="search-wrap">
         <i class="bi bi-search"></i>
-        <input class="search-input" placeholder="Search booking, customer, product..." />
-        <span class="search-kbd"><kbd>⌘K</kbd></span>
+        <input #quickSearchInput
+               class="search-input"
+               [(ngModel)]="quickSearch"
+               (focus)="quickSearchOpen = true"
+               (input)="quickSearchOpen = true"
+               (keydown.enter)="onQuickSearchEnter()"
+               placeholder="Search Bill No (BK1003) or jump to page..." />
+        <span class="search-kbd"><kbd>Ctrl K</kbd></span>
+
+        @if (quickSearchOpen && (billLookupCandidate || filteredQuickNav.length)) {
+        <div class="quick-search-dropdown slide-up">
+          @if (billLookupCandidate) {
+          <div class="qs-head">Bill Lookup</div>
+          <button type="button" class="qs-item" (click)="searchBillQuick(billLookupCandidate)">
+            <i class="bi bi-receipt-cutoff"></i>
+            <span>Get all data for Bill <strong>#{{ billLookupCandidate.toUpperCase() }}</strong></span>
+            <small class="qs-arrow"><i class="bi bi-arrow-return-left"></i></small>
+          </button>
+          }
+          @if (filteredQuickNav.length) {
+          <div class="qs-head">Quick Navigation</div>
+          @for (item of filteredQuickNav; track item.route) {
+          <button type="button" class="qs-item" (click)="navigateQuick(item)">
+            <i class="bi" [ngClass]="item.icon"></i>
+            <span>{{ item.label }}</span>
+            <small class="qs-arrow"><i class="bi bi-arrow-return-left"></i></small>
+          </button>
+          }
+          }
+        </div>
+        }
       </div>
 
       <div class="topbar-right">
@@ -251,7 +326,7 @@
       </div>
     </header>
 
-    <main class="content fade-in">
+    <main class="content page-enter">
       <router-outlet />
     </main>
 

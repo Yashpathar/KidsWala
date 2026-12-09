@@ -1,0 +1,182 @@
+<div class="wa-settings-page">
+  <div class="page-header flex-between anim-fade-in">
+    <div>
+      <span class="eyebrow-chip"><i class="bi bi-whatsapp"></i> SYSTEM INTEGRATIONS</span>
+      <h2>WhatsApp API Gateway</h2>
+      <p class="breadcrumb">
+        <a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a>
+        / SYSTEM / <strong>WhatsApp API</strong>
+      </p>
+    </div>
+
+    <div class="header-actions">
+      @if (auth.isPlatformAdmin() && companies.length) {
+        <select class="form-select company-select" [(ngModel)]="selectedCompanyId" (ngModelChange)="onCompanyChange()">
+          <option [ngValue]="0">Global Default (All Companies)</option>
+          @for (c of companies; track c.companyID) {
+            <option [ngValue]="c.companyID">{{ c.companyName }}</option>
+          }
+        </select>
+      }
+      <span class="status-pill" [class.connected]="isEnabled && hasAccessToken">
+        <i class="bi" [ngClass]="isEnabled && hasAccessToken ? 'bi-check-circle-fill' : 'bi-exclamation-circle'"></i>
+        {{ isEnabled && hasAccessToken ? ('Enabled · ' + provider) : 'Not Active' }}
+      </span>
+    </div>
+  </div>
+
+  @if (loading) {
+    <div class="ui-card loading-card">
+      <div class="spinner-border text-primary" role="status"></div>
+      <p>Loading WhatsApp gateway settings...</p>
+    </div>
+  } @else {
+    <div class="settings-grid">
+      <section class="ui-card config-card">
+        <div class="section-head">
+          <h3><i class="bi bi-diagram-3-fill"></i> 1. Choose Official Gateway Provider</h3>
+          <label class="toggle-wrap">
+            <input type="checkbox" [(ngModel)]="isEnabled" />
+            <span>{{ isEnabled ? 'Gateway Enabled' : 'Gateway Paused' }}</span>
+          </label>
+        </div>
+
+        <div class="provider-grid">
+          @for (p of providers; track p.id) {
+            <button
+              type="button"
+              class="provider-card"
+              [class.active]="provider === p.id"
+              (click)="provider = p.id">
+              <div class="p-top">
+                <strong>{{ p.title }}</strong>
+                <span class="p-badge">{{ p.badge }}</span>
+              </div>
+              <small>{{ p.subtitle }}</small>
+            </button>
+          }
+        </div>
+
+        <div class="provider-guide">
+          <i class="bi bi-lightbulb-fill"></i>
+          <div>
+            <strong>Setup Guide ({{ activeProviderMeta.title }}):</strong>
+            <span>{{ activeProviderMeta.guide }}</span>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Default Country Code</label>
+            <input type="text" class="form-control" [(ngModel)]="defaultCountryCode" placeholder="91" />
+            <small class="hint">Used automatically for 10-digit Indian mobile numbers (e.g. 91).</small>
+          </div>
+
+          @if (provider === 'MetaCloud') {
+            <div class="form-group">
+              <label>Meta Phone Number ID *</label>
+              <input type="text" class="form-control" [(ngModel)]="phoneNumberId" placeholder="e.g. 123456789012345" />
+            </div>
+            <div class="form-group full-span">
+              <label>Graph API Base URL (Optional)</label>
+              <input type="text" class="form-control" [(ngModel)]="apiBaseUrl" placeholder="https://graph.facebook.com/v21.0" />
+            </div>
+          }
+
+          @if (provider === 'UltraMsg') {
+            <div class="form-group">
+              <label>UltraMsg Instance ID *</label>
+              <input type="text" class="form-control" [(ngModel)]="instanceId" placeholder="e.g. instance12345" />
+            </div>
+            <div class="form-group full-span">
+              <label>UltraMsg API Base URL (Optional)</label>
+              <input type="text" class="form-control" [(ngModel)]="apiBaseUrl" placeholder="https://api.ultramsg.com" />
+            </div>
+          }
+
+          @if (provider === 'WATI') {
+            <div class="form-group full-span">
+              <label>WATI API Endpoint Base URL *</label>
+              <input type="text" class="form-control" [(ngModel)]="apiBaseUrl" placeholder="https://live-server-12345.wati.io" />
+            </div>
+          }
+
+          @if (provider === 'Twilio') {
+            <div class="form-group">
+              <label>Twilio Account SID *</label>
+              <input type="text" class="form-control" [(ngModel)]="instanceId" placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" />
+            </div>
+            <div class="form-group">
+              <label>WhatsApp From Number *</label>
+              <input type="text" class="form-control" [(ngModel)]="fromNumber" placeholder="whatsapp:+14155238886" />
+            </div>
+            <div class="form-group full-span">
+              <label>Public HTTPS Server URL (Required by Twilio for PDF MediaUrl) *</label>
+              <input type="text" class="form-control" [(ngModel)]="publicBaseUrl" placeholder="https://your-domain.com" />
+            </div>
+          }
+
+          <div class="form-group full-span">
+            <div class="label-between">
+              <label>
+                {{ provider === 'Twilio' ? 'Twilio Auth Token' : 'API Access Token / Bearer Token' }}
+                @if (!hasAccessToken) { <span>*</span> }
+              </label>
+              @if (hasAccessToken) {
+                <span class="saved-badge"><i class="bi bi-shield-lock-fill"></i> Saved: {{ maskedToken }}</span>
+              }
+            </div>
+            <input
+              type="password"
+              class="form-control"
+              [(ngModel)]="accessToken"
+              [placeholder]="hasAccessToken ? 'Leave blank to keep saved token, or paste a new token to update' : 'Paste your API Access Token here'" />
+          </div>
+        </div>
+
+        <div class="card-footer-actions">
+          @if (updatedDate) {
+            <span class="updated-meta">Last updated: {{ updatedDate | date:'dd-MM-yyyy hh:mm a' }}</span>
+          }
+          <button type="button" class="btn-primary" (click)="saveConfig()" [disabled]="saving">
+            <i class="bi" [ngClass]="saving ? 'bi-hourglass-split' : 'bi-check2-circle'"></i>
+            <span>{{ saving ? 'Saving...' : 'Save WhatsApp API Settings' }}</span>
+          </button>
+        </div>
+      </section>
+
+      <aside class="ui-card test-card">
+        <div class="section-head">
+          <h3><i class="bi bi-send-check-fill"></i> 2. Verify Connection</h3>
+        </div>
+        <p class="test-desc">
+          Save your gateway credentials first, then send a test WhatsApp message to confirm PDF invoice delivery is ready.
+        </p>
+
+        <div class="form-group">
+          <label>Test Mobile Number</label>
+          <input type="text" class="form-control" [(ngModel)]="testPhone" placeholder="e.g. 9737887958" />
+        </div>
+
+        <div class="form-group mt-3">
+          <label>Test Message</label>
+          <textarea class="form-control" rows="4" [(ngModel)]="testMessage"></textarea>
+        </div>
+
+        <button type="button" class="btn-whatsapp-test mt-3" (click)="sendTest()" [disabled]="testing">
+          <i class="bi" [ngClass]="testing ? 'bi-hourglass-split' : 'bi-whatsapp'"></i>
+          <span>{{ testing ? 'Sending Test...' : 'Send Test WhatsApp Message' }}</span>
+        </button>
+
+        <div class="how-it-works">
+          <h4><i class="bi bi-file-earmark-pdf-fill"></i> How Invoice PDF Sending Works</h4>
+          <ul>
+            <li>Open any invoice and click <strong>Send on WhatsApp</strong>.</li>
+            <li>Click <strong>Send PDF Directly (WhatsApp API)</strong>.</li>
+            <li>The app renders the crisp 1-page A4 invoice PDF and uploads/sends it straight into the customer's WhatsApp chat automatically.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  }
+</div>

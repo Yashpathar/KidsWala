@@ -1,0 +1,245 @@
+<div class="backup-page">
+  <div class="page-header flex-between anim-fade-in">
+    <div>
+      <span class="eyebrow-chip"><i class="bi bi-shield-lock-fill"></i> SYSTEM ADMINISTRATION</span>
+      <h2>System Data Backup</h2>
+      <p class="breadcrumb"><a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a> / SYSTEM / <strong>Backup Data</strong></p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn-outline" (click)="loadSummary()" [disabled]="loading || creating">
+        <i class="bi bi-arrow-clockwise" [class.spin]="loading"></i>
+        <span>Refresh Status</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Primary Action Hero Card -->
+  <div class="backup-hero anim-slide-up">
+    <div class="bh-left">
+      <div class="bh-icon"><i class="bi bi-cloud-arrow-down-fill"></i></div>
+      <div class="bh-copy">
+        <div class="bh-tags">
+          <span class="bh-pill"><i class="bi bi-database-fill-check"></i> {{ summary?.databaseName || 'Rental Database' }}</span>
+          <span class="bh-pill alt">{{ summary?.scopeLabel || 'Full System' }}</span>
+        </div>
+        <h3>One-Click Complete Data Backup</h3>
+        <p>Export all tables as restorable SQL statements, JSON snapshots, and uploaded product/damage images inside a single `.zip` archive.</p>
+
+        <label class="media-toggle">
+          <input type="checkbox" [(ngModel)]="includeMedia" [disabled]="creating" />
+          <span>Include uploaded outfit photos, store logos & damage inspection images ({{ summary?.mediaFileCount || 0 }} files)</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="bh-right">
+      <button type="button" class="btn-backup-now" (click)="runBackupData()" [disabled]="creating || loading">
+        @if (creating) {
+          <i class="bi bi-arrow-repeat spin"></i>
+          <span>Backing Up Data...</span>
+        } @else {
+          <i class="bi bi-download"></i>
+          <span>Backup Data</span>
+        }
+      </button>
+      <small class="bh-note"><i class="bi bi-check2-circle"></i> Automatically downloads `.zip` on completion</small>
+    </div>
+  </div>
+
+  @if (errorMessage) {
+    <div class="ui-card err-banner anim-fade-in">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      <span>{{ errorMessage }}</span>
+    </div>
+  }
+
+  @if (lastCreatedFile) {
+    <div class="ui-card success-banner anim-slide-up">
+      <div class="sb-left">
+        <i class="bi bi-check-circle-fill"></i>
+        <div>
+          <strong>Latest Backup Ready: {{ lastCreatedFile.fileName }}</strong>
+          <small>{{ lastCreatedFile.tableCount }} tables · {{ lastCreatedFile.totalRows }} records · {{ lastCreatedFile.mediaFileCount }} media files · {{ formatSize(lastCreatedFile.sizeBytes) }}</small>
+        </div>
+      </div>
+      <button type="button" class="btn-outline btn-sm" (click)="downloadFile(lastCreatedFile.fileName)">
+        <i class="bi bi-download"></i> Download Again
+      </button>
+    </div>
+  }
+
+  <!-- 4 Summary KPI Cards -->
+  <div class="kpi-strip">
+    <div class="kpi-card">
+      <div class="kpi-icon"><i class="bi bi-table"></i></div>
+      <div class="kpi-info">
+        <span class="kpi-lbl">Database Tables</span>
+        <strong class="kpi-val">{{ summary?.totalTables ?? 0 }}</strong>
+        <small class="kpi-sub">Active schema tables</small>
+      </div>
+    </div>
+
+    <div class="kpi-card records">
+      <div class="kpi-icon"><i class="bi bi-layers-fill"></i></div>
+      <div class="kpi-info">
+        <span class="kpi-lbl">Total Records</span>
+        <strong class="kpi-val">{{ summary?.totalRows ?? 0 }}</strong>
+        <small class="kpi-sub">Bookings, masters & payments</small>
+      </div>
+    </div>
+
+    <div class="kpi-card media">
+      <div class="kpi-icon"><i class="bi bi-images"></i></div>
+      <div class="kpi-info">
+        <span class="kpi-lbl">Media Files</span>
+        <strong class="kpi-val">{{ summary?.mediaFileCount ?? 0 }}</strong>
+        <small class="kpi-sub">{{ formatSize(summary?.mediaTotalBytes ?? 0) }} stored</small>
+      </div>
+    </div>
+
+    <div class="kpi-card saved">
+      <div class="kpi-icon"><i class="bi bi-file-earmark-zip-fill"></i></div>
+      <div class="kpi-info">
+        <span class="kpi-lbl">Saved Backups</span>
+        <strong class="kpi-val">{{ summary?.backups?.length ?? 0 }}</strong>
+        <small class="kpi-sub">Ready to re-download</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content Grid -->
+  <div class="backup-grid">
+    <!-- Saved Backup History -->
+    <div class="ui-card section-card">
+      <div class="section-head">
+        <div class="sh-title">
+          <span class="head-ico"><i class="bi bi-clock-history"></i></span>
+          <div>
+            <h3>Backup Archive History</h3>
+            <p>Download or manage previously generated full backups</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-body">
+        @if (loading) {
+          <div class="empty-box">
+            <div class="spinner-ring"></div>
+            <p>Scanning backup history & database status...</p>
+          </div>
+        } @else if (!summary?.backups?.length) {
+          <div class="empty-box">
+            <i class="bi bi-archive"></i>
+            <h4>No Backups Created Yet</h4>
+            <p>Click the <strong>Backup Data</strong> button above to generate your first `.zip` data backup.</p>
+          </div>
+        } @else {
+          <div class="table-responsive desktop-only">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Backup Archive</th>
+                  <th>Created</th>
+                  <th>Contents</th>
+                  <th class="text-end">Size</th>
+                  <th class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (b of summary!.backups; track b.fileName) {
+                  <tr>
+                    <td>
+                      <div class="file-cell">
+                        <i class="bi bi-file-earmark-zip-fill zip-ico"></i>
+                        <div>
+                          <strong>{{ b.fileName }}</strong>
+                          <small>By {{ b.createdBy }} · {{ b.scope }}</small>
+                        </div>
+                      </div>
+                    </td>
+                    <td>{{ b.createdAt | date:'dd-MM-yyyy hh:mm a' }}</td>
+                    <td>
+                      <div class="content-chips">
+                        <span class="mini-chip">{{ b.tableCount }} tables</span>
+                        <span class="mini-chip">{{ b.totalRows }} rows</span>
+                        @if (b.includesMedia) {
+                          <span class="mini-chip media">{{ b.mediaFileCount }} media</span>
+                        }
+                      </div>
+                    </td>
+                    <td class="text-end font-monospace fw-bold">{{ formatSize(b.sizeBytes) }}</td>
+                    <td class="text-end">
+                      <div class="row-actions">
+                        <button type="button" class="btn-icon gold" (click)="downloadFile(b.fileName)" [disabled]="downloadingFile === b.fileName" title="Download Backup ZIP">
+                          <i class="bi" [ngClass]="downloadingFile === b.fileName ? 'bi-arrow-repeat spin' : 'bi-download'"></i>
+                        </button>
+                        <button type="button" class="btn-icon danger" (click)="deleteFile(b)" [disabled]="deletingFile === b.fileName" title="Delete Backup">
+                          <i class="bi bi-trash3"></i>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mobile-only mobile-cards">
+            @for (b of summary!.backups; track b.fileName) {
+              <div class="m-backup-card">
+                <div class="mb-top">
+                  <strong>{{ b.fileName }}</strong>
+                  <span>{{ formatSize(b.sizeBytes) }}</span>
+                </div>
+                <small class="mb-date">{{ b.createdAt | date:'dd-MM-yyyy hh:mm a' }} · By {{ b.createdBy }}</small>
+                <div class="content-chips mt-1">
+                  <span class="mini-chip">{{ b.tableCount }} tables</span>
+                  <span class="mini-chip">{{ b.totalRows }} rows</span>
+                  @if (b.includesMedia) { <span class="mini-chip media">{{ b.mediaFileCount }} media</span> }
+                </div>
+                <div class="mb-actions">
+                  <button type="button" class="btn-outline btn-sm" (click)="downloadFile(b.fileName)" [disabled]="downloadingFile === b.fileName">
+                    <i class="bi bi-download"></i> Download
+                  </button>
+                  <button type="button" class="btn-del-sm" (click)="deleteFile(b)" [disabled]="deletingFile === b.fileName">
+                    <i class="bi bi-trash3"></i> Delete
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Live Tables Snapshot -->
+    <div class="ui-card section-card">
+      <div class="section-head">
+        <div class="sh-title">
+          <span class="head-ico"><i class="bi bi-hdd-stack-fill"></i></span>
+          <div>
+            <h3>Database Tables ({{ summary?.totalTables ?? 0 }})</h3>
+            <p>Live row counts included in backup</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-body">
+        @if (!summary?.tables?.length) {
+          <div class="empty-box">
+            <p>{{ loading ? 'Loading table stats...' : 'No tables found.' }}</p>
+          </div>
+        } @else {
+          <div class="table-list">
+            @for (t of summary!.tables; track t.tableName) {
+              <div class="tbl-row">
+                <span class="tbl-name"><i class="bi bi-table"></i> {{ t.tableName }}</span>
+                <strong class="tbl-count">{{ t.rowCount }}</strong>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</div>

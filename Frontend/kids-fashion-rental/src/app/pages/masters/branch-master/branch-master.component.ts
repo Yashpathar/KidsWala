@@ -1,5 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { ApiService } from '../../../core/services/api.service';
 import { AlertService } from '../../../core/services/alert.service';
@@ -8,7 +9,7 @@ import { asArray, pickId } from '../../../core/models/api.models';
 @Component({
   selector: 'app-branch-master',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './branch-master.component.html',
   styleUrl: './branch-master.component.scss'
 })

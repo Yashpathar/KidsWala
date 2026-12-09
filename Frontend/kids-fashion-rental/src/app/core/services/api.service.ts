@@ -56,8 +56,18 @@ export class ApiService {
   uploadFile<T>(url: string, file: File) {
     const fd = new FormData();
     fd.append('file', file);
+    return this.postForm<T>(url, fd);
+  }
+
+  postForm<T>(url: string, formData: FormData) {
     const token = localStorage.getItem('token');
     const headers = new HttpHeaders(token ? { Authorization: `Bearer ${token}` } : {});
-    return this.wrap<T>(this.http.post(`${environment.apiUrl}${url}`, fd, { headers }));
+    return this.wrap<T>(this.http.post(`${environment.apiUrl}${url}`, formData, { headers }));
+  }
+
+  downloadBlob(url: string): Observable<Blob> {
+    const token = localStorage.getItem('token');
+    const headers = new HttpHeaders(token ? { Authorization: `Bearer ${token}` } : {});
+    return this.http.get(`${environment.apiUrl}${url}`, { headers, responseType: 'blob' });
   }
 }

@@ -1,34 +1,46 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { Component, HostListener, OnInit, inject } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { ApiService } from '../../../core/services/api.service';
 import { MastersService } from '../../../core/services/masters.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { AlertService } from '../../../core/services/alert.service';
-import { asArray, pickId } from '../../../core/models/api.models';
+import { asArray, normalizeRows, pickId } from '../../../core/models/api.models';
+
+export interface MasterFieldConfig {
+  key: string;
+  label: string;
+  type?: string;
+  required?: boolean;
+  options?: { value: string; label: string }[];
+}
 
 export interface MasterConfig {
   type: string;
   title: string;
   idField: string;
   columns: { key: string; label: string }[];
-  fields: { key: string; label: string; type?: string; required?: boolean }[];
+  fields: MasterFieldConfig[];
 }
 
 @Component({
   selector: 'app-master-crud',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './master-crud.component.html',
   styleUrl: './master-crud.component.scss'
 })
 export class MasterCrudComponent implements OnInit {
   private route = inject(ActivatedRoute);
+  private api = inject(ApiService);
   private masters = inject(MastersService);
   private alert = inject(AlertService);
   auth = inject(AuthService);
 
   config!: MasterConfig;
   rows: any[] = [];
+  companies: any[] = [];
+  filterCompanyId: number | null = null;
   search = '';
   showModal = false;
   viewMode = false;
@@ -40,12 +52,40 @@ export class MasterCrudComponent implements OnInit {
   saving = false;
 
   ngOnInit() {
-    this.config = this.route.snapshot.data['config'] as MasterConfig;
-    if (!this.config?.type) {
-      this.showMsg('Master configuration not found for this route', 'error');
-      return;
+    if (this.auth.isPlatformAdmin()) {
+      this.loadCompanies();
     }
-    this.load();
+    this.route.data.subscribe(data => {
+      const cfg = data['config'] as MasterConfig;
+      if (!cfg?.type) {
+        this.showMsg('Master configuration not found for this route', 'error');
+        return;
+      }
+      this.config = cfg;
+      this.search = '';
+      this.showModal = false;
+      this.message = '';
+      this.load();
+    });
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape() {
+    if (this.showModal && !this.saving) {
+      this.closeModal();
+    }
+  }
+
+  private loadCompanies() {
+    this.api.get<any>('/company').subscribe(res => {
+      if (res.success) {
+        this.companies = normalizeRows(res.data);
+      }
+    });
+  }
+
+  get showCompanyPicker(): boolean {
+    return this.auth.isPlatformAdmin() && this.config?.type !== 'role' && this.companies.length > 0;
   }
 
   get filteredRows() {
@@ -59,25 +99,25 @@ export class MasterCrudComponent implements OnInit {
 
     if (this.config?.type === 'size') {
       return [...list].sort((a, b) => {
-        const orderA = Number(a.sortOrder ?? a.SortOrder);
-        const orderB = Number(b.sortOrder ?? b.SortOrder);
+        const orderA = Number(a['sortOrder'] ?? 0);
+        const orderB = Number(b['sortOrder'] ?? 0);
         if (orderA !== 0 || orderB !== 0) {
           if (orderA !== orderB) return orderA - orderB;
         }
-
-        const sA = String(a.sizeName ?? a.SizeName ?? a.size ?? a.Size ?? '');
-        const sB = String(b.sizeName ?? b.SizeName ?? b.size ?? b.Size ?? '');
+        const sA = String(a['sizeName'] ?? a['size'] ?? '');
+        const sB = String(b['sizeName'] ?? b['size'] ?? '');
         const numA = parseFloat(sA);
         const numB = parseFloat(sB);
-
-        if (!isNaN(numA) && !isNaN(numB)) {
-          return numA - numB;
-        }
+        if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
         return sA.localeCompare(sB, undefined, { numeric: true, sensitivity: 'base' });
       });
     }
 
     return list;
+  }
+
+  get primaryLabelKey(): string {
+    return this.config?.columns?.[1]?.key || this.config?.columns?.[0]?.key || '';
   }
 
   private showMsg(text: string, type: 'success' | 'error') {
@@ -92,13 +132,17 @@ export class MasterCrudComponent implements OnInit {
   }
 
   load() {
+    if (!this.config?.type) return;
     this.loading = true;
-    const companyId = this.auth.currentUser()?.companyID;
+    const companyId = this.auth.isPlatformAdmin()
+      ? (this.filterCompanyId || undefined)
+      : this.auth.currentUser()?.companyID;
+
     this.masters.list(this.config.type, companyId).subscribe({
       next: res => {
         this.loading = false;
         if (res.success) {
-          this.rows = asArray<any>(res.data);
+          this.rows = normalizeRows(asArray<any>(res.data));
         } else {
           this.rows = [];
           this.showMsg(res.message || 'Failed to load data', 'error');
@@ -106,6 +150,7 @@ export class MasterCrudComponent implements OnInit {
       },
       error: () => {
         this.loading = false;
+        this.rows = [];
         this.showMsg('Failed to load data', 'error');
       }
     });
@@ -114,14 +159,30 @@ export class MasterCrudComponent implements OnInit {
   openAdd() {
     this.viewMode = false;
     this.modalTitle = `Add ${this.config.title}`;
+    const defaultCompanyId = this.auth.currentUser()?.companyID
+      || this.filterCompanyId
+      || this.companies[0]?.['companyID']
+      || 1;
+
     this.form = {
-      companyID: this.auth.currentUser()?.companyID || 1,
+      companyID: Number(defaultCompanyId),
       isActive: true,
       sortOrder: 0
     };
-    (this.form as Record<string, unknown>)[this.config.idField] = 0;
+    this.form[this.config.idField] = 0;
+
     this.config.fields.forEach(f => {
-      if (!(f.key in this.form)) this.form[f.key] = f.type === 'checkbox' ? true : '';
+      if (f.type === 'checkbox') {
+        this.form[f.key] = true;
+      } else if (f.type === 'number') {
+        this.form[f.key] = 0;
+      } else if (f.type === 'color') {
+        this.form[f.key] = '#161e34';
+      } else if (f.type === 'select' && f.options?.length) {
+        this.form[f.key] = f.options[0].value;
+      } else if (!(f.key in this.form)) {
+        this.form[f.key] = '';
+      }
     });
     this.showModal = true;
   }
@@ -132,10 +193,13 @@ export class MasterCrudComponent implements OnInit {
     const id = pickId(row, this.config.idField, this.capitalize(this.config.idField));
     this.form = {
       ...row,
-      companyID: row.companyID ?? row.CompanyID ?? this.auth.currentUser()?.companyID ?? 1,
-      isActive: row.isActive === true || row.isActive === 1 || row.IsActive === true,
+      companyID: Number(row['companyID'] ?? this.auth.currentUser()?.companyID ?? this.companies[0]?.['companyID'] ?? 1),
+      isActive: row['isActive'] === true || row['isActive'] === 1,
       [this.config.idField]: id
     };
+    if (this.config.type === 'color' && !this.form['colorCode']) {
+      this.form['colorCode'] = '#161e34';
+    }
     this.showModal = true;
   }
 
@@ -144,14 +208,16 @@ export class MasterCrudComponent implements OnInit {
   }
 
   private preparePayload(): Record<string, unknown> {
-    const payload: Record<string, unknown> = {
-      companyID: Number(this.auth.currentUser()?.companyID || 1)
-    };
+    const companyID = this.showCompanyPicker
+      ? Number(this.form['companyID'] || this.companies[0]?.['companyID'] || 1)
+      : Number(this.auth.currentUser()?.companyID || this.form['companyID'] || 1);
+
+    const payload: Record<string, unknown> = { companyID };
     this.config.fields.forEach(f => {
       let val = this.form[f.key];
       if (f.type === 'checkbox') val = val === true || val === 'true' || val === 1;
-      if (f.type === 'number') val = val === '' || val === null ? 0 : Number(val);
-      if (f.type !== 'checkbox' && f.type !== 'number' && typeof val === 'string') val = val.trim();
+      else if (f.type === 'number') val = val === '' || val === null || val === undefined ? 0 : Number(val);
+      else if (typeof val === 'string') val = val.trim();
       payload[f.key] = val;
     });
     payload[this.config.idField] = Number(this.form[this.config.idField] || 0);
@@ -163,7 +229,7 @@ export class MasterCrudComponent implements OnInit {
       if (!f.required) continue;
       const v = this.form[f.key];
       if (v === null || v === undefined || String(v).trim() === '') {
-        return `${f.label} is required`;
+        return `${f.label.replace('*', '').trim()} is required`;
       }
     }
     return null;
@@ -208,7 +274,7 @@ export class MasterCrudComponent implements OnInit {
       this.showMsg('Invalid record id', 'error');
       return;
     }
-    const label = row.name || row.categoryName || row.sizeName || row.colorName || 'this record';
+    const label = row['name'] || row['categoryName'] || row['sizeName'] || row['colorName'] || row['roleName'] || 'this record';
     const confirmed = await this.alert.confirmDelete(
       `Delete '${label}'?`,
       `Are you sure you want to delete this ${this.config.title || 'record'}? This action cannot be undone.`
@@ -236,6 +302,12 @@ export class MasterCrudComponent implements OnInit {
 
   closeModal() {
     if (!this.saving) this.showModal = false;
+  }
+
+  companyName(companyId?: number): string {
+    if (!companyId || !this.companies.length) return '';
+    const c = this.companies.find(x => Number(x['companyID']) === Number(companyId));
+    return c ? String(c['companyName'] || '') : '';
   }
 
   trackRow(_index: number, row: unknown) {

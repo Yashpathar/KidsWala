@@ -43,7 +43,7 @@ BEGIN
     FROM (VALUES
         ('dashboard'),('category'),('size'),('color'),('product'),
         ('company'),('branch'),('user'),('role'),('roleRights'),
-        ('bookingAdd'),('bookingList'),('availabilityCheck'),
+        ('bookingAdd'),('bookingList'),('billSearch'),('damagePics'),('availabilityCheck'),
         ('reportDelivery'),('reportReturn'),('reportBooking'),('reportPayment')
     ) AS m(MenuKey);
 

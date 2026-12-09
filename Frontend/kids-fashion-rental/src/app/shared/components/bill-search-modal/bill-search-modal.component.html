@@ -1,0 +1,331 @@
+@if (open) {
+  <div class="app-modal-backdrop bill-modal-backdrop" (click)="close()">
+    <div class="app-modal-panel ui-card bill-modal-panel" (click)="$event.stopPropagation()">
+
+      <!-- Sticky Modal Header -->
+      <div class="bm-header">
+        <div class="bm-title-wrap">
+          <div class="bm-icon"><i class="bi bi-receipt-cutoff"></i></div>
+          <div>
+            <h3>Search Bill Number</h3>
+            <p>Look up any bill to view full customer, outfit, payment & return details</p>
+          </div>
+        </div>
+        <button type="button" class="bm-close" (click)="close()" aria-label="Close modal">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+
+      <!-- Search Controls Bar -->
+      <div class="bm-search-bar">
+        <form (submit)="searchBill(); $event.preventDefault()" class="bm-form">
+          <div class="bm-input-wrap">
+            <div class="bm-fixed-prefix" aria-hidden="true">
+              <i class="bi bi-hash"></i>
+              <span>BK</span>
+            </div>
+            <input
+              #billModalInput
+              type="text"
+              inputmode="numeric"
+              class="modal-bill-input"
+              [(ngModel)]="billQuery"
+              name="modalBillQuery"
+              (input)="onInputChange()"
+              (focus)="onInputFocus()"
+              (blur)="hideSuggestionsDelayed()"
+              placeholder="Enter bill number (e.g. 1001, 1002, 1003)..."
+              autocomplete="off"
+            />
+            @if (billQuery) {
+              <button type="button" class="bm-clear-btn" (click)="resetSearch()" title="Clear">
+                <i class="bi bi-x-lg"></i>
+              </button>
+            }
+
+            @if (showSuggestions && suggestions.length) {
+              <ul class="bm-suggestions">
+                <li class="bm-sugg-head">Matching Bills</li>
+                @for (s of suggestions; track s.bookingID) {
+                  <li class="bm-sugg-item" (mousedown)="selectSuggestion(s)">
+                    <div class="s-left">
+                      <span class="s-no">#{{ s.bookingNo }}</span>
+                      <div class="s-cust">
+                        <strong>{{ s.customerName }}</strong>
+                        @if (s.contactNo1) {
+                          <small>{{ s.contactNo1 }}</small>
+                        }
+                      </div>
+                    </div>
+                    <div class="s-right">
+                      <strong>{{ s.totalAmount | currency:'INR' }}</strong>
+                      <span class="mini-status" [ngClass]="statusClass(s.bookingStatus)">{{ s.bookingStatus }}</span>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+
+          <div class="bm-btn-group">
+            <button type="submit" class="btn-primary bm-search-btn" [disabled]="loading">
+              @if (loading) {
+                <i class="bi bi-arrow-repeat spin"></i> <span>Searching...</span>
+              } @else {
+                <i class="bi bi-search"></i> <span>Find Bill</span>
+              }
+            </button>
+            @if (searched || billQuery) {
+              <button type="button" class="btn-outline bm-reset-btn" (click)="resetSearch()">Reset</button>
+            }
+          </div>
+        </form>
+
+        @if (recentBills.length && !booking) {
+          <div class="bm-recent-row">
+            <span class="bm-recent-lbl"><i class="bi bi-clock-history"></i> Recent:</span>
+            <div class="bm-recent-chips">
+              @for (rb of recentBills; track rb.bookingID) {
+                <button type="button" class="bm-recent-chip" (click)="selectSuggestion(rb)">
+                  <span class="rc-code">#{{ rb.bookingNo }}</span>
+                  <span class="rc-cust">{{ rb.customerName }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Scrollable Modal Body -->
+      <div class="bm-body">
+        @if (loading) {
+          <div class="bm-state">
+            <div class="bm-spinner"></div>
+            <h4>Fetching Bill Data...</h4>
+            <p>Loading customer info, rented outfits, payment history, and return settlement.</p>
+          </div>
+        } @else if (errorMessage) {
+          <div class="bm-state">
+            <div class="bm-state-icon warn"><i class="bi bi-file-earmark-x"></i></div>
+            <h4>Bill Not Found</h4>
+            <p>{{ errorMessage }}</p>
+          </div>
+        } @else if (!booking) {
+          <div class="bm-state">
+            <div class="bm-state-icon gold"><i class="bi bi-receipt"></i></div>
+            <h4>Enter a Bill Number Above</h4>
+            <p>Type any booking number like <strong>BK1003</strong> or <strong>1003</strong>, or click a recent bill chip to view complete details right here.</p>
+          </div>
+        } @else {
+          <!-- Bill Hero Strip -->
+          <div class="bm-bill-hero">
+            <div class="bm-bill-left">
+              <div class="bm-bill-code">
+                <span>BILL</span>
+                <strong>#{{ booking.bookingNo }}</strong>
+              </div>
+              <div class="bm-bill-meta">
+                <div class="bm-pill-row">
+                  <span class="bm-pill" [ngClass]="statusClass(booking.bookingStatus)">{{ booking.bookingStatus || 'Booked' }}</span>
+                  <span class="bm-pill" [ngClass]="paymentClass(booking.paymentStatus)">Pay: {{ booking.paymentStatus || 'Pending' }}</span>
+                </div>
+                <div class="bm-meta-line">
+                  <span><i class="bi bi-calendar3"></i> {{ booking.bookingDate | date:'dd-MM-yyyy' }}</span>
+                  @if (booking.createdByName) {
+                    <span><i class="bi bi-person-badge"></i> {{ booking.createdByName }}</span>
+                  }
+                  @if (booking.branchName) {
+                    <span><i class="bi bi-shop"></i> {{ booking.branchName }}</span>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="bm-bill-actions">
+              <a [routerLink]="['/invoice', booking.bookingID]" (click)="close()" class="bm-action-gold">
+                <i class="bi bi-printer-fill"></i> <span>Invoice</span>
+              </a>
+              @if (canEditBooking) {
+                <a [routerLink]="['/booking/edit', booking.bookingID]" (click)="close()" class="bm-action-light">
+                  <i class="bi bi-pencil-square"></i> <span>Edit</span>
+                </a>
+              }
+              <a [routerLink]="['/booking/bill-search']" [queryParams]="{ bill: booking.bookingNo }" (click)="close()" class="bm-action-light">
+                <i class="bi bi-box-arrow-up-right"></i> <span>Full Page</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- 4 Summary KPIs -->
+          <div class="bm-kpis">
+            <div class="bm-kpi">
+              <span>Grand Total</span>
+              <strong>{{ booking.totalAmount | currency:'INR' }}</strong>
+              <small>{{ items.length }} {{ items.length === 1 ? 'item' : 'items' }} · {{ booking.rentDays || 0 }} days</small>
+            </div>
+            <div class="bm-kpi">
+              <span>Total Rent</span>
+              <strong>{{ booking.totalRentAmount | currency:'INR' }}</strong>
+              <small>
+                @if (booking.discountAmount > 0) { Disc: -{{ booking.discountAmount | currency:'INR' }} }
+                @else { Extra ₹{{ booking.extraChargePerDay || 150 }}/day }
+              </small>
+            </div>
+            <div class="bm-kpi">
+              <span>Security Deposit</span>
+              <strong>{{ booking.depositAmount | currency:'INR' }}</strong>
+              <small>
+                @if (isReturned) { Refunded: {{ booking.finalRefundAmount | currency:'INR' }} }
+                @else { Refundable }
+              </small>
+            </div>
+            <div class="bm-kpi" [class.due]="!isReturned && booking.remainingAmount > 0" [class.settled]="isReturned">
+              @if (isReturned) {
+                <span>Final Profit</span>
+                <strong class="text-success">{{ booking.finalProfitAmount | currency:'INR' }}</strong>
+                <small>Advance: {{ booking.advanceAmount | currency:'INR' }}</small>
+              } @else {
+                <span>Balance Due</span>
+                <strong [class.text-danger]="booking.remainingAmount > 0">{{ booking.remainingAmount | currency:'INR' }}</strong>
+                <small>Advance: {{ booking.advanceAmount | currency:'INR' }}</small>
+              }
+            </div>
+          </div>
+
+          <!-- Customer & Schedule 2-Column Grid -->
+          <div class="bm-info-grid">
+            <div class="bm-box">
+              <div class="bm-box-head"><i class="bi bi-person-vcard-fill"></i> Customer Details</div>
+              <div class="bm-kv">
+                <div><span>Name</span><strong>{{ booking.customerName || '—' }}</strong></div>
+                <div>
+                  <span>Mobile</span>
+                  <strong>
+                    @if (booking.contactNo1) {
+                      <a [href]="'tel:' + booking.contactNo1" class="bm-tel">{{ booking.contactNo1 }}</a>
+                    } @else { — }
+                    @if (booking.contactNo2 && booking.contactNo2 !== booking.contactNo1) {
+                      / <a [href]="'tel:' + booking.contactNo2" class="bm-tel">{{ booking.contactNo2 }}</a>
+                    }
+                  </strong>
+                </div>
+                <div><span>Address</span><strong>{{ booking.address || '—' }}{{ booking.city ? ', ' + booking.city : '' }}</strong></div>
+                @if (booking.notes) {
+                  <div><span>Notes</span><strong class="bm-notes">{{ booking.notes }}</strong></div>
+                }
+              </div>
+            </div>
+
+            <div class="bm-box">
+              <div class="bm-box-head"><i class="bi bi-calendar-range-fill"></i> Rental Schedule</div>
+              <div class="bm-kv">
+                <div><span>Event Window</span><strong>{{ booking.startDate | date:'dd-MM-yyyy' }} to {{ booking.endDate | date:'dd-MM-yyyy' }}</strong></div>
+                <div><span>Delivery</span><strong>{{ booking.deliveryDate | date:'dd-MM-yyyy' }} ({{ booking.deliverySession || 'Day' }})</strong></div>
+                <div><span>Return Due</span><strong>{{ booking.returnDate | date:'dd-MM-yyyy' }} ({{ booking.returnSession || 'Day' }})</strong></div>
+                @if (booking.actualReturnDate) {
+                  <div><span>Actual Return</span><strong class="text-success">{{ booking.actualReturnDate | date:'dd-MM-yyyy' }}</strong></div>
+                }
+                @if (booking.extraDays > 0) {
+                  <div><span>Late Charge</span><strong class="text-danger">{{ booking.extraDays }} days (+{{ booking.extraChargeAmount | currency:'INR' }})</strong></div>
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- Outfits List -->
+          <div class="bm-box mt-block">
+            <div class="bm-box-head">
+              <i class="bi bi-bag-heart-fill"></i> Rented Outfits ({{ items.length }})
+            </div>
+            @if (!items.length) {
+              <div class="bm-sub-empty">No items attached to this bill.</div>
+            } @else {
+              <div class="bm-items-list">
+                @for (it of items; track it.bookingDetailID || $index) {
+                  <div class="bm-item-row">
+                    <img
+                      [src]="productImageUrl(it.productImage)"
+                      (error)="onProductImgError($event)"
+                      (click)="lightbox.open(productImageUrl(it.productImage), it.productName || it.productCode)"
+                      alt="{{ it.productName || 'Outfit' }}"
+                      class="bm-thumb"
+                      title="Click for full size"
+                    />
+                    <div class="bm-item-info">
+                      <div class="bm-item-top">
+                        <span class="bm-sku">{{ it.productCode }}</span>
+                        <strong>{{ it.productName }}</strong>
+                      </div>
+                      <div class="bm-item-sub">
+                        @if (it.color) { <span>Color: {{ it.color }}</span> }
+                        <span>Size: {{ it.size || 'Std' }}</span>
+                        @if (isPair(it)) {
+                          <span class="bm-pair-badge">
+                            Pair: {{ it.topCode || 'Top' }} ({{ it.topSize || '—' }}) + {{ it.bottomCode || 'Btm' }} ({{ it.bottomSize || '—' }})
+                          </span>
+                        }
+                      </div>
+                    </div>
+                    <div class="bm-item-price">
+                      <div><span>Rent</span><strong>{{ (it.finalRentAmount ?? it.rentAmount) | currency:'INR' }}</strong></div>
+                      <div><span>Deposit</span><strong>{{ it.depositAmount | currency:'INR' }}</strong></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          <!-- Payments & Final Calculation -->
+          <div class="bm-info-grid mt-block">
+            <div class="bm-box">
+              <div class="bm-box-head"><i class="bi bi-credit-card-2-front-fill"></i> Payment Transactions ({{ payments.length }})</div>
+              @if (!payments.length) {
+                <div class="bm-sub-empty">No payment rows logged in history. Advance on bill: <strong>{{ booking.advanceAmount | currency:'INR' }}</strong></div>
+              } @else {
+                <div class="bm-pay-list">
+                  @for (p of payments; track p.paymentID || $index) {
+                    <div class="bm-pay-row">
+                      <div>
+                        <strong>{{ p.paymentType || 'Payment' }}</strong>
+                        <small>{{ p.paymentMode || 'Cash' }} · {{ p.paymentDate | date:'dd-MM-yyyy hh:mm a' }}</small>
+                        @if (p.transactionNo) { <small class="d-block">Ref: {{ p.transactionNo }}</small> }
+                      </div>
+                      <strong class="text-success font-monospace">+{{ p.paymentAmount | currency:'INR' }}</strong>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <div class="bm-box">
+              <div class="bm-box-head"><i class="bi bi-calculator-fill"></i> Settlement Summary</div>
+              <div class="bm-calc">
+                <div><span>Net Rental</span><strong>{{ booking.totalRentAmount | currency:'INR' }}</strong></div>
+                <div><span>Security Deposit</span><strong>{{ booking.depositAmount | currency:'INR' }}</strong></div>
+                <div class="tot"><span>Total Booking</span><strong>{{ booking.totalAmount | currency:'INR' }}</strong></div>
+                <div class="ok"><span>Advance Paid</span><strong>- {{ booking.advanceAmount | currency:'INR' }}</strong></div>
+                <div class="due"><span>Balance Due</span><strong>{{ booking.remainingAmount | currency:'INR' }}</strong></div>
+                @if (isReturned || booking.damageDeductionAmount > 0 || booking.finalRefundAmount > 0) {
+                  @if (booking.damageDeductionAmount > 0) {
+                    <div class="bad"><span>Damage Deduction</span><strong>- {{ booking.damageDeductionAmount | currency:'INR' }}</strong></div>
+                  }
+                  <div class="ok"><span>Refund Paid Back</span><strong>{{ booking.finalRefundAmount | currency:'INR' }}</strong></div>
+                  <div class="tot"><span>Realized Profit</span><strong>{{ booking.finalProfitAmount | currency:'INR' }}</strong></div>
+                }
+              </div>
+            </div>
+          </div>
+
+          <app-damage-pic-uploader
+            [bookingId]="booking.bookingID"
+            [images]="damageImages"
+            [autoSave]="true"
+            (imagesChange)="damageImages = $event"
+            title="Damage / Return Inspection Photos">
+          </app-damage-pic-uploader>
+        }
+      </div>
+    </div>
+  </div>
+}

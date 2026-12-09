@@ -1,5 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { ApiService } from '../../../core/services/api.service';
 import { AlertService } from '../../../core/services/alert.service';
@@ -10,7 +11,7 @@ import { compressImageFile } from '../../../core/utils/image.utils';
 @Component({
   selector: 'app-company-master',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './company-master.component.html',
   styleUrl: './company-master.component.scss'
 })

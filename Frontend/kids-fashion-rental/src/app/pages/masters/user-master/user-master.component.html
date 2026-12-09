@@ -1,74 +1,85 @@
-<div class="user-page-container">
+<div class="user-master-page">
   <!-- Header Bar -->
-  <div class="page-header">
-    <div class="header-title">
-      <h2><i class="bi bi-people-fill me-2"></i>User Management</h2>
-      <p class="text-muted mb-0">Create and manage application users, roles, and branch assignments</p>
+  <div class="page-header flex-between anim-fade-in">
+    <div>
+      <span class="eyebrow-chip"><i class="bi bi-people-fill"></i> PLATFORM ADMINISTRATION</span>
+      <h2>User Management</h2>
+      <p class="breadcrumb"><a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a> / PLATFORM / <strong>User Master</strong></p>
     </div>
     @if (auth.canCreateMenu('user')) {
-      <button class="btn btn-primary btn-add" (click)="openAdd()">
-        <i class="bi bi-person-plus-fill me-1"></i> Add New User
+      <button type="button" class="btn-primary" (click)="openAdd()">
+        <i class="bi bi-person-plus-fill"></i>
+        <span>Add New User</span>
       </button>
     }
   </div>
 
-  <!-- Global Alert Message -->
-  <div *ngIf="message" class="alert alert-dismissible fade show" [ngClass]="messageType === 'success' ? 'alert-success' : 'alert-danger'">
-    <i class="bi me-2" [ngClass]="messageType === 'success' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'"></i>
-    {{ message }}
-    <button type="button" class="btn-close" (click)="message = ''"></button>
-  </div>
+  <!-- Alert Message -->
+  @if (message) {
+    <div [class]="messageType === 'success' ? 'alert-success' : 'alert-error'">
+      <i class="bi" [ngClass]="messageType === 'success' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'"></i>
+      <span>{{ message }}</span>
+    </div>
+  }
 
-  <!-- Search and Filter Bar -->
-  <div class="filter-card">
-    <div class="row g-3 align-items-center">
-      <div class="col-md-6 col-lg-5">
-        <div class="input-group">
-          <span class="input-group-text"><i class="bi bi-search"></i></span>
-          <input type="text" class="form-control" placeholder="Search by username, full name, role, branch..." [(ngModel)]="search" />
-        </div>
+  <!-- Filter & Branch Tabs Toolbar -->
+  <div class="ui-card toolbar-card">
+    <div class="toolbar-row">
+      <div class="search-box">
+        <i class="bi bi-search search-ico"></i>
+        <input
+          type="text"
+          class="search-field"
+          placeholder="Search username, full name, role, branch or mobile..."
+          [(ngModel)]="search"
+        />
+        @if (search) {
+          <button type="button" class="clear-search" (click)="search = ''" title="Clear search">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        }
       </div>
-      <div class="col-md-4 col-lg-4" *ngIf="auth.isCompanyAdmin() || auth.isPlatformAdmin()">
-        <select class="form-select branch-select" [(ngModel)]="selectedBranchId" (change)="onBranchFilterChange()">
-          <option [ngValue]="null">Filter All Branches</option>
-          <option *ngFor="let b of branches" [value]="b.branchID">{{ b.branchName }}</option>
+
+      @if (auth.isCompanyAdmin() || auth.isPlatformAdmin()) {
+        <select class="branch-select" [(ngModel)]="selectedBranchId" (change)="onBranchFilterChange()">
+          <option [ngValue]="null">All Branches</option>
+          @for (b of branches; track b.branchID) {
+            <option [value]="b.branchID">{{ b.branchName }}</option>
+          }
         </select>
-      </div>
-      <div class="col-md-2 col-lg-3 text-end">
-        <span class="badge bg-light text-dark p-2 fs-6">Total: {{ filtered.length }} Users</span>
-      </div>
+      }
+
+      <span class="record-count-pill">
+        <i class="bi bi-people"></i> {{ filtered.length }} {{ filtered.length === 1 ? 'User' : 'Users' }}
+      </span>
     </div>
+
+    @if (auth.isCompanyAdmin() || auth.isPlatformAdmin()) {
+      <div class="branch-tabs">
+        <button type="button" class="b-tab" [class.active]="activeTab === 'all'" (click)="selectTab('all')">
+          <i class="bi bi-grid-fill"></i> All Branches
+          <span class="tab-cnt">{{ users.length }}</span>
+        </button>
+        @for (b of branches; track b.branchID) {
+          <button type="button" class="b-tab" [class.active]="activeTab === b.branchID" (click)="selectTab(b.branchID)">
+            <i class="bi bi-shop"></i> {{ b.branchName }}
+            <span class="tab-cnt">{{ getUserCountByBranch(b.branchID) }}</span>
+          </button>
+        }
+      </div>
+    }
   </div>
 
-  <!-- Dynamic Branch Tabs Bar -->
-  <div class="branch-tabs-wrapper mb-3" *ngIf="auth.isCompanyAdmin() || auth.isPlatformAdmin()">
-    <ul class="nav nav-pills branch-tabs">
-      <li class="nav-item">
-        <button class="nav-link" [class.active]="activeTab === 'all'" (click)="selectTab('all')">
-          <i class="bi bi-grid-fill me-1.5"></i> All Branches
-          <span class="tab-badge ms-1.5" [class.active-badge]="activeTab === 'all'">{{ users.length }}</span>
-        </button>
-      </li>
-      <li class="nav-item" *ngFor="let b of branches">
-        <button class="nav-link" [class.active]="activeTab === b.branchID" (click)="selectTab(b.branchID)">
-          <i class="bi bi-shop me-1.5"></i> {{ b.branchName }}
-          <span class="tab-badge ms-1.5" [class.active-badge]="activeTab === b.branchID">{{ getUserCountByBranch(b.branchID) }}</span>
-        </button>
-      </li>
-    </ul>
-  </div>
-
-  <!-- Loading State -->
-  <div *ngIf="loading" class="text-center py-5">
-    <div class="spinner-border text-primary" role="status">
-      <span class="visually-hidden">Loading users...</span>
+  <!-- Loading -->
+  @if (loading) {
+    <div class="ui-card loading-box">
+      <div class="spinner-ring"></div>
+      <p>Loading users...</p>
     </div>
-  </div>
-
-  <!-- Data Table -->
-  <div *ngIf="!loading" class="table-card">
-    <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
+  } @else {
+    <!-- Desktop Table -->
+    <div class="ui-card table-card table-wrap desktop-only">
+      <table class="data-table">
         <thead>
           <tr>
             <th>ID</th>
@@ -83,165 +94,231 @@
           </tr>
         </thead>
         <tbody>
-          <tr *ngFor="let u of filtered">
-            <td><strong>#{{ u.userID }}</strong></td>
-            <td>
-              <div class="user-cell">
-                <i class="bi bi-person-circle fs-5 me-2 text-primary"></i>
-                <span class="fw-semibold">{{ u.username }}</span>
-              </div>
-            </td>
-            <td>
-              <div class="password-inline-wrap">
-                <span class="password-text font-monospace fw-semibold">
-                  {{ visiblePasswords[u.userID] ? (u.password || 'N/A') : '••••••••' }}
+          @if (!filtered.length) {
+            <tr>
+              <td colspan="9" class="empty-row">
+                <i class="bi bi-inbox"></i>
+                <p>No users found.</p>
+              </td>
+            </tr>
+          }
+          @for (u of filtered; track u.userID) {
+            <tr>
+              <td><span class="id-chip">#{{ u.userID }}</span></td>
+              <td>
+                <div class="user-cell">
+                  <div class="u-avatar">{{ (u.fullName || u.username || 'U').charAt(0).toUpperCase() }}</div>
+                  <strong>{{ u.username }}</strong>
+                </div>
+              </td>
+              <td>
+                <div class="password-inline-wrap">
+                  <span class="password-text">
+                    {{ visiblePasswords[u.userID] ? (u.password || 'N/A') : '••••••••' }}
+                  </span>
+                  <button
+                    type="button"
+                    class="btn-icon-eye"
+                    (click)="togglePasswordVisibility(u.userID)"
+                    [title]="visiblePasswords[u.userID] ? 'Hide Password' : 'Show Password'"
+                  >
+                    <i class="bi" [ngClass]="visiblePasswords[u.userID] ? 'bi-eye-slash-fill off' : 'bi-eye-fill'"></i>
+                  </button>
+                </div>
+              </td>
+              <td><strong>{{ u.fullName }}</strong></td>
+              <td>
+                <span class="badge-role" [ngClass]="getRoleBadgeClass(u.roleName)">
+                  {{ u.roleName || 'Staff' }}
                 </span>
-                <button type="button" class="btn btn-sm btn-icon-eye"
-                        (click)="togglePasswordVisibility(u.userID)"
-                        [title]="visiblePasswords[u.userID] ? 'Hide Password' : 'Show Password'">
-                  <i class="bi" [ngClass]="visiblePasswords[u.userID] ? 'bi-eye-slash-fill text-danger' : 'bi-eye-fill text-primary'"></i>
-                </button>
-              </div>
-            </td>
-            <td>{{ u.fullName }}</td>
-            <td>
-              <span class="badge-role" [ngClass]="getRoleBadgeClass(u.roleName)">
-                {{ u.roleName || 'Staff' }}
-              </span>
-            </td>
-            <td>
-              <span *ngIf="u.branchName" class="badge-branch-pill">
-                <i class="bi bi-building me-1"></i>{{ u.branchName }}
-              </span>
-              <span *ngIf="!u.branchName" class="text-muted fst-italic">All Branches</span>
-            </td>
-            <td>
-              <div *ngIf="u.mobileNo"><i class="bi bi-telephone me-1 text-muted"></i>{{ u.mobileNo }}</div>
-              <div *ngIf="u.email" class="small text-muted"><i class="bi bi-envelope me-1"></i>{{ u.email }}</div>
-            </td>
-            <td>
-              <span class="badge" [ngClass]="u.isActive ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'">
-                {{ u.isActive ? 'Active' : 'Inactive' }}
-              </span>
-            </td>
-            <td class="text-end">
-              @if (auth.canUpdateMenu('user')) {
-                <button class="btn btn-sm btn-outline-primary me-1" (click)="openEdit(u)" title="Edit User">
-                  <i class="bi bi-pencil-square"></i>
-                </button>
-              }
-              @if (auth.canDeleteMenu('user')) {
-                <button class="btn btn-sm btn-outline-danger" (click)="delete(u)" title="Delete User">
-                  <i class="bi bi-trash-fill"></i>
-                </button>
-              }
-            </td>
-          </tr>
-          <tr *ngIf="filtered.length === 0">
-            <td colspan="8" class="text-center py-4 text-muted">
-              <i class="bi bi-inbox fs-3 d-block mb-1"></i> No users found.
-            </td>
-          </tr>
+              </td>
+              <td>
+                @if (u.branchName) {
+                  <span class="badge-branch-pill"><i class="bi bi-shop"></i> {{ u.branchName }}</span>
+                } @else {
+                  <span class="text-muted">All Branches</span>
+                }
+              </td>
+              <td>
+                @if (u.mobileNo) { <div class="contact-line"><i class="bi bi-telephone"></i> {{ u.mobileNo }}</div> }
+                @if (u.email) { <div class="contact-line muted"><i class="bi bi-envelope"></i> {{ u.email }}</div> }
+                @if (!u.mobileNo && !u.email) { <span class="text-muted">—</span> }
+              </td>
+              <td>
+                <span class="status-pill" [class.active]="u.isActive" [class.inactive]="!u.isActive">
+                  {{ u.isActive ? 'Active' : 'Inactive' }}
+                </span>
+              </td>
+              <td class="text-end">
+                <div class="row-actions">
+                  @if (auth.canUpdateMenu('user')) {
+                    <button type="button" class="btn-act edit" (click)="openEdit(u)" title="Edit User">
+                      <i class="bi bi-pencil-square"></i><span>Edit</span>
+                    </button>
+                  }
+                  @if (auth.canDeleteMenu('user')) {
+                    <button type="button" class="btn-act danger" (click)="delete(u)" title="Delete User">
+                      <i class="bi bi-trash"></i><span>Delete</span>
+                    </button>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
         </tbody>
       </table>
     </div>
-  </div>
 
-  <!-- Add / Edit Modal -->
-  <div class="modal fade show d-block" tabindex="-1" *ngIf="showModal" style="background: rgba(0,0,0,0.5);">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-      <div class="modal-content shadow-lg">
-        <div class="modal-header bg-primary text-white">
-          <h5 class="modal-title">
-            <i class="bi" [ngClass]="form.userID ? 'bi-pencil-square' : 'bi-person-plus-fill'"></i>
-            {{ form.userID ? 'Edit User #' + form.userID : 'Create New User' }}
-          </h5>
-          <button type="button" class="btn-close btn-close-white" (click)="closeModal()"></button>
+    <!-- Mobile Cards -->
+    <div class="mobile-only mobile-cards">
+      @if (!filtered.length) {
+        <div class="ui-card empty-box">
+          <i class="bi bi-inbox"></i>
+          <p>No users found.</p>
         </div>
-        <div class="modal-body p-4">
-          <form (ngSubmit)="save()">
-            <div class="row g-3">
-              <!-- Username -->
-              <div class="col-md-6">
-                <label class="form-label required">Username</label>
-                <input type="text" class="form-control" [(ngModel)]="form.username" name="username" required placeholder="e.g. staff_nikol" />
+      }
+      @for (u of filtered; track u.userID) {
+        <div class="ui-card m-user-card">
+          <div class="mu-top">
+            <div class="user-cell">
+              <div class="u-avatar">{{ (u.fullName || u.username || 'U').charAt(0).toUpperCase() }}</div>
+              <div>
+                <strong>{{ u.fullName || u.username }}</strong>
+                <small>&#64;{{ u.username }} · #{{ u.userID }}</small>
+              </div>
+            </div>
+            <span class="status-pill" [class.active]="u.isActive" [class.inactive]="!u.isActive">
+              {{ u.isActive ? 'Active' : 'Inactive' }}
+            </span>
+          </div>
+
+          <div class="mu-badges">
+            <span class="badge-role" [ngClass]="getRoleBadgeClass(u.roleName)">{{ u.roleName || 'Staff' }}</span>
+            <span class="badge-branch-pill"><i class="bi bi-shop"></i> {{ u.branchName || 'All Branches' }}</span>
+          </div>
+
+          <div class="mu-meta">
+            @if (u.mobileNo) { <span><i class="bi bi-telephone"></i> {{ u.mobileNo }}</span> }
+            <div class="password-inline-wrap">
+              <span class="password-text">{{ visiblePasswords[u.userID] ? (u.password || 'N/A') : '••••••' }}</span>
+              <button type="button" class="btn-icon-eye" (click)="togglePasswordVisibility(u.userID)">
+                <i class="bi" [ngClass]="visiblePasswords[u.userID] ? 'bi-eye-slash-fill off' : 'bi-eye-fill'"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="mu-actions">
+            @if (auth.canUpdateMenu('user')) {
+              <button type="button" class="btn-act edit" (click)="openEdit(u)"><i class="bi bi-pencil-square"></i> Edit</button>
+            }
+            @if (auth.canDeleteMenu('user')) {
+              <button type="button" class="btn-act danger" (click)="delete(u)"><i class="bi bi-trash"></i> Delete</button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Luxury Navy & Gold User Modal -->
+  @if (showModal) {
+    <div class="app-modal-backdrop" (click)="closeModal()">
+      <div class="app-modal-panel ui-card user-modal" (click)="$event.stopPropagation()">
+        <div class="mm-head">
+          <h3>
+            <i class="bi" [ngClass]="form.userID ? 'bi-pencil-square' : 'bi-person-plus-fill'"></i>
+            <span>{{ form.userID ? 'Edit User #' + form.userID : 'Create New User' }}</span>
+          </h3>
+          <button type="button" class="mm-close" (click)="closeModal()" [disabled]="saving" aria-label="Close">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+
+        <form (ngSubmit)="save()">
+          <div class="mm-body">
+            <div class="form-grid">
+              <div class="form-field">
+                <label class="required">Username</label>
+                <input type="text" [(ngModel)]="form.username" name="username" required placeholder="e.g. staff_nikol" />
               </div>
 
-              <!-- Password -->
-              <div class="col-md-6">
-                <label class="form-label" [class.required]="!form.userID">
-                  Password <span *ngIf="form.userID" class="small text-muted">(Leave blank to keep unchanged)</span>
+              <div class="form-field">
+                <label [class.required]="!form.userID">
+                  Password @if (form.userID) { <span class="opt-hint">(Blank = keep current)</span> }
                 </label>
-                <div class="input-group">
-                  <input [type]="showFormPassword ? 'text' : 'password'" class="form-control" [(ngModel)]="form.password" name="password" [required]="!form.userID" placeholder="Enter password" />
-                  <button type="button" class="btn btn-outline-secondary" (click)="toggleFormPassword()" [title]="showFormPassword ? 'Hide Password' : 'Show Password'">
-                    <i class="bi" [ngClass]="showFormPassword ? 'bi-eye-slash-fill text-danger' : 'bi-eye-fill'"></i>
+                <div class="pw-input-wrap">
+                  <input [type]="showFormPassword ? 'text' : 'password'" [(ngModel)]="form.password" name="password" [required]="!form.userID" placeholder="Enter password" />
+                  <button type="button" class="pw-eye-btn" (click)="toggleFormPassword()" title="Toggle password">
+                    <i class="bi" [ngClass]="showFormPassword ? 'bi-eye-slash-fill' : 'bi-eye-fill'"></i>
                   </button>
                 </div>
               </div>
 
-              <!-- Full Name -->
-              <div class="col-md-6">
-                <label class="form-label required">Full Name</label>
-                <input type="text" class="form-control" [(ngModel)]="form.fullName" name="fullName" required placeholder="e.g. Ramesh Patel" />
+              <div class="form-field">
+                <label class="required">Full Name</label>
+                <input type="text" [(ngModel)]="form.fullName" name="fullName" required placeholder="e.g. Ramesh Patel" />
               </div>
 
-              <!-- Role Selection -->
-              <div class="col-md-6">
-                <label class="form-label required">Assign Role</label>
-                <select class="form-select" [(ngModel)]="form.roleID" name="roleID" required>
-                  <option *ngFor="let r of roles" [value]="r.roleID">{{ r.roleName }}</option>
+              <div class="form-field">
+                <label class="required">Assign Role</label>
+                <select [(ngModel)]="form.roleID" name="roleID" required>
+                  @for (r of roles; track r.roleID) {
+                    <option [value]="r.roleID">{{ r.roleName }}</option>
+                  }
                 </select>
               </div>
 
-              <!-- Branch Assignment -->
-              <div class="col-md-6">
-                <label class="form-label">Assign Branch</label>
-                <select class="form-select" [(ngModel)]="form.branchID" name="branchID">
+              <div class="form-field">
+                <label>Assign Branch</label>
+                <select [(ngModel)]="form.branchID" name="branchID">
                   <option [ngValue]="null">All Branches (Company Wide)</option>
-                  <option *ngFor="let b of branches" [value]="b.branchID">{{ b.branchName }}</option>
+                  @for (b of branches; track b.branchID) {
+                    <option [value]="b.branchID">{{ b.branchName }}</option>
+                  }
                 </select>
               </div>
 
-              <!-- Company Assignment -->
-              <div class="col-md-6" *ngIf="auth.isPlatformAdmin()">
-                <label class="form-label">Assign Company</label>
-                <select class="form-select" [(ngModel)]="form.companyID" name="companyID">
-                  <option *ngFor="let c of companies" [value]="c.companyID">{{ c.companyName }}</option>
-                </select>
-              </div>
-
-              <!-- Mobile No -->
-              <div class="col-md-6">
-                <label class="form-label">Mobile Number</label>
-                <input type="text" class="form-control" [(ngModel)]="form.mobileNo" name="mobileNo" placeholder="e.g. 9898012345" />
-              </div>
-
-              <!-- Email -->
-              <div class="col-md-6">
-                <label class="form-label">Email Address</label>
-                <input type="email" class="form-control" [(ngModel)]="form.email" name="email" placeholder="e.g. user@domain.com" />
-              </div>
-
-              <!-- Active Switch -->
-              <div class="col-12 mt-3" *ngIf="form.userID">
-                <div class="form-check form-switch">
-                  <input class="form-check-input" type="checkbox" id="isActive" [(ngModel)]="form.isActive" name="isActive" />
-                  <label class="form-check-label fw-semibold" for="isActive">User Account Active</label>
+              @if (auth.isPlatformAdmin()) {
+                <div class="form-field">
+                  <label>Assign Company</label>
+                  <select [(ngModel)]="form.companyID" name="companyID">
+                    @for (c of companies; track c.companyID) {
+                      <option [value]="c.companyID">{{ c.companyName }}</option>
+                    }
+                  </select>
                 </div>
-              </div>
-            </div>
+              }
 
-            <div class="modal-footer px-0 pb-0 mt-4">
-              <button type="button" class="btn btn-secondary" (click)="closeModal()">Cancel</button>
-              <button type="submit" class="btn btn-primary px-4" [disabled]="saving">
-                <span *ngIf="saving" class="spinner-border spinner-border-sm me-1"></span>
-                {{ form.userID ? 'Update User' : 'Create User' }}
-              </button>
+              <div class="form-field">
+                <label>Mobile Number</label>
+                <input type="text" [(ngModel)]="form.mobileNo" name="mobileNo" placeholder="e.g. 9898012345" />
+              </div>
+
+              <div class="form-field">
+                <label>Email Address</label>
+                <input type="email" [(ngModel)]="form.email" name="email" placeholder="e.g. user@domain.com" />
+              </div>
+
+              @if (form.userID) {
+                <div class="form-field full">
+                  <label class="active-toggle">
+                    <input type="checkbox" [(ngModel)]="form.isActive" name="isActive" />
+                    <span>User Account Active</span>
+                  </label>
+                </div>
+              }
             </div>
-          </form>
-        </div>
+          </div>
+
+          <div class="mm-footer">
+            <button type="button" class="btn-outline" (click)="closeModal()" [disabled]="saving">Cancel</button>
+            <button type="submit" class="btn-primary" [disabled]="saving">
+              <i class="bi bi-check2-circle"></i>
+              <span>{{ saving ? 'Saving...' : (form.userID ? 'Update User' : 'Create User') }}</span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
-  </div>
+  }
 </div>

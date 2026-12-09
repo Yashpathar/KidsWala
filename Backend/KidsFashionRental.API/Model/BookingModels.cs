@@ -10,6 +10,7 @@ public class BookingListModel
     public DateTime BookingDate { get; set; }
     public DateTime DeliveryDate { get; set; }
     public DateTime ReturnDate { get; set; }
+    public DateTime? ActualReturnDate { get; set; }
     public decimal TotalAmount { get; set; }
     public decimal TotalRentAmount { get; set; }
     public decimal DepositAmount { get; set; }
@@ -26,6 +27,10 @@ public class BookingListModel
     public decimal FinalRefundAmount { get; set; }
     public decimal FinalProfitAmount { get; set; }
     public int? CompanyID { get; set; }
+    public int? BookingCreatedBy { get; set; }
+    public string? BookedByName { get; set; }
+    public string? DamageImage { get; set; }
+    public string? Notes { get; set; }
 }
 
 public class TodayReturnReportModel
@@ -47,6 +52,7 @@ public class TodayReturnReportModel
     public DateTime? ActualReturnDate { get; set; }
     public string? DeliverySession { get; set; }
     public string? ReturnSession { get; set; }
+    public string? DamageImage { get; set; }
 }
 
 public class BookingDetailItemModel
@@ -140,6 +146,13 @@ public class ReturnProcessModel
     /// <summary>Deducted from deposit for product damage / issues at return.</summary>
     public decimal DamageDeductionAmount { get; set; }
     public string? ReturnNotes { get; set; }
+    public string? DamageImage { get; set; }
+}
+
+public class DamagePicUpdateModel
+{
+    public int BookingID { get; set; }
+    public string? DamageImage { get; set; }
 }
 
 public class AvailabilityRequestModel
@@ -147,6 +160,7 @@ public class AvailabilityRequestModel
     public string ProductCode { get; set; } = string.Empty;
     public DateTime DeliveryDate { get; set; }
     public DateTime ReturnDate { get; set; }
+    public DateTime? ActualReturnDate { get; set; }
     public int? ExcludeBookingID { get; set; }
 }
 

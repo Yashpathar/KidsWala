@@ -6,11 +6,12 @@ import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { asArray, asRecord, normalizeRow, pickField } from '../../core/models/api.models';
+import { BillSearchModalComponent } from '../../shared/components/bill-search-modal/bill-search-modal.component';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [BaseChartDirective, CurrencyPipe, DatePipe, RouterLink],
+  imports: [BaseChartDirective, CurrencyPipe, DatePipe, RouterLink, BillSearchModalComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss'
 })
@@ -28,6 +29,9 @@ export class DashboardComponent implements OnInit {
   todayReturns: Record<string, unknown>[] = [];
   statusTotal = 0;
 
+  billModalOpen = false;
+  selectedBillNo = '';
+
   incomeChart: ChartConfiguration<'line'> = {
     type: 'line',
     data: {
@@ -35,34 +39,51 @@ export class DashboardComponent implements OnInit {
       datasets: [{
         data: [],
         label: 'Income',
-        borderColor: '#dc9750',
-        backgroundColor: 'rgba(220, 151, 80, 0.12)',
+        borderColor: '#d48b3e',
+        backgroundColor: 'rgba(212, 139, 62, 0.14)',
         fill: true,
         tension: 0.4,
         borderWidth: 3,
-        pointRadius: 6,
+        pointRadius: 5,
+        pointHoverRadius: 8,
         pointBackgroundColor: '#fff',
-        pointBorderColor: '#dc9750',
+        pointBorderColor: '#d48b3e',
         pointBorderWidth: 3
       }]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
+      animation: { duration: 900, easing: 'easeOutQuart' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#161e34',
+          titleColor: '#f6e1c6',
+          bodyColor: '#ffffff',
+          padding: 10,
+          cornerRadius: 10,
+          displayColors: false
+        }
+      },
       scales: {
         y: {
           beginAtZero: true,
-          grid: { color: '#f1f5f9' },
+          grid: { color: '#f1ede5' },
           border: { display: false },
           ticks: {
+            color: '#64748b',
             callback: v => {
               const n = Number(v);
               return n >= 1000 ? `${n / 1000}K` : String(n);
             }
           }
         },
-        x: { grid: { display: false }, border: { display: false } }
+        x: {
+          grid: { display: false },
+          border: { display: false },
+          ticks: { color: '#64748b' }
+        }
       }
     }
   };
@@ -75,28 +96,38 @@ export class DashboardComponent implements OnInit {
         data: [],
         backgroundColor: [],
         borderWidth: 0,
-        borderRadius: 6,
-        barThickness: 18
+        borderRadius: 8,
+        barThickness: 20
       }]
     },
     options: {
       indexAxis: 'y',
       responsive: true,
       maintainAspectRatio: false,
+      animation: { duration: 850, easing: 'easeOutQuart' },
       plugins: {
-        legend: { display: false }
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#161e34',
+          titleColor: '#f6e1c6',
+          bodyColor: '#ffffff',
+          padding: 10,
+          cornerRadius: 10,
+          displayColors: false
+        }
       },
       scales: {
         x: {
           beginAtZero: true,
-          grid: { color: '#f8fafc' },
+          grid: { color: '#f5f2eb' },
           border: { display: false },
-          ticks: { precision: 0 }
+          ticks: { precision: 0, color: '#64748b' }
         },
         y: {
           grid: { display: false },
           border: { display: false },
           ticks: {
+            color: '#161e34',
             font: { weight: 'bold' }
           }
         }
@@ -105,12 +136,12 @@ export class DashboardComponent implements OnInit {
   };
 
   private readonly statusColors: Record<string, string> = {
-    Booked: '#dc9750',
-    Delivered: '#22C55E',
-    Returned: '#F59E0B',
-    'Late Returned': '#F97316',
-    Cancelled: '#EF4444',
-    Completed: '#10B981'
+    Booked: '#d48b3e',
+    Delivered: '#10b981',
+    Returned: '#1e2948',
+    'Late Returned': '#f59e0b',
+    Cancelled: '#ef4444',
+    Completed: '#059669'
   };
 
   ngOnInit() {
@@ -168,7 +199,7 @@ export class DashboardComponent implements OnInit {
           Number(pickField(normalizeRow(x), 'total', 'Total') ?? 0)
         );
         this.statusChart.data.datasets[0].backgroundColor = this.statusChart.data.labels.map(
-          l => this.statusColors[String(l)] || '#8E6BFF'
+          l => this.statusColors[String(l)] || '#3d4f73'
         );
         this.statusTotal = (this.statusChart.data.datasets[0].data as number[]).reduce((a, b) => a + b, 0);
 
@@ -211,5 +242,15 @@ export class DashboardComponent implements OnInit {
 
   asStr(v: unknown): string {
     return String(v ?? '');
+  }
+
+  openBillModal(billNo = '') {
+    this.selectedBillNo = billNo;
+    this.billModalOpen = true;
+  }
+
+  closeBillModal() {
+    this.billModalOpen = false;
+    this.selectedBillNo = '';
   }
 }

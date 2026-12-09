@@ -21,9 +21,23 @@ public class BookingController : ControllerBase
         return Ok(await _service.GetAllAsync(filter));
     }
 
-    [HttpGet("{id}")]
+    [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
         => Ok(await _service.GetByIdAsync(new BookingByIdModel { BookingID = id }));
+
+    [HttpGet("by-bill")]
+    public async Task<IActionResult> GetByBillNo([FromQuery] string billNo, [FromQuery] ReportFilterModel filter)
+    {
+        ControllerHelper.ApplyReportFilter(User, filter, filter.CompanyID, filter.BranchID);
+        return Ok(await _service.GetByBillNoAsync(billNo, filter));
+    }
+
+    [HttpGet("bill-suggestions")]
+    public async Task<IActionResult> GetBillSuggestions([FromQuery] string? q, [FromQuery] ReportFilterModel filter)
+    {
+        ControllerHelper.ApplyReportFilter(User, filter, filter.CompanyID, filter.BranchID);
+        return Ok(await _service.GetBillSuggestionsAsync(q, filter));
+    }
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] BookingCreateModel model)
@@ -46,6 +60,10 @@ public class BookingController : ControllerBase
     [HttpPost("process-return")]
     public async Task<IActionResult> ProcessReturn([FromBody] ReturnProcessModel model)
         => Ok(await _service.ProcessReturnAsync(model));
+
+    [HttpPost("damage-pic")]
+    public async Task<IActionResult> UpdateDamagePic([FromBody] DamagePicUpdateModel model)
+        => Ok(await _service.UpdateDamageImageAsync(model));
 
     [HttpGet("check-availability")]
     public async Task<IActionResult> CheckAvailability([FromQuery] AvailabilityRequestModel model)

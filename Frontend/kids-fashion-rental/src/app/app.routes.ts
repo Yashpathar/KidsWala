@@ -51,7 +51,7 @@ const colorConfig: MasterConfig = {
   ],
   fields: [
     { key: 'colorName', label: 'Color Name', required: true },
-    { key: 'colorCode', label: 'Color Code (Hex)' },
+    { key: 'colorCode', label: 'Color Code (Hex)', type: 'color' },
     { key: 'isActive', label: 'Active', type: 'checkbox' }
   ]
 };
@@ -70,7 +70,17 @@ const roleConfig: MasterConfig = {
   fields: [
     { key: 'roleName', label: 'Role Name *', required: true },
     { key: 'description', label: 'Description', type: 'textarea' },
-    { key: 'dataScope', label: 'Data Scope' },
+    {
+      key: 'dataScope',
+      label: 'Data Scope',
+      type: 'select',
+      options: [
+        { value: 'CompanyAll', label: 'CompanyAll (All Branches in Company)' },
+        { value: 'BranchAll', label: 'BranchAll (Assigned Branch All Bookings)' },
+        { value: 'BranchOwnOnly', label: 'BranchOwnOnly (Own Entries Only)' },
+        { value: 'Platform', label: 'Platform (Super Admin All Companies)' }
+      ]
+    },
     { key: 'isActive', label: 'Active', type: 'checkbox' }
   ]
 };
@@ -99,11 +109,17 @@ export const routes: Routes = [
       { path: 'booking/add', canActivate: [menuGuard('bookingAdd')], loadComponent: () => import('./pages/booking/add-booking/add-booking.component').then(m => m.AddBookingComponent) },
       { path: 'booking/edit/:id', canActivate: [menuGuard('bookingList')], loadComponent: () => import('./pages/booking/add-booking/add-booking.component').then(m => m.AddBookingComponent) },
       { path: 'booking/list', canActivate: [menuGuard('bookingList')], loadComponent: () => import('./pages/booking/booking-list/booking-list.component').then(m => m.BookingListComponent) },
+      { path: 'booking/bill-search', loadComponent: () => import('./pages/booking/bill-search/bill-search.component').then(m => m.BillSearchComponent) },
+      { path: 'booking/damage-pics', loadComponent: () => import('./pages/booking/damage-pics/damage-pics.component').then(m => m.DamagePicsComponent) },
+      { path: 'booking/calendar', canActivate: [menuGuard('bookingCalendar')], loadComponent: () => import('./pages/booking/booking-calendar/booking-calendar.component').then(m => m.BookingCalendarComponent) },
       { path: 'booking/availability-check', loadComponent: () => import('./pages/booking/availability-check/availability-check.component').then(m => m.AvailabilityCheckComponent) },
       { path: 'reports', canActivate: [menuGuard('reportBooking')], loadComponent: () => import('./pages/reports/reports-hub/reports-hub.component').then(m => m.ReportsHubComponent) },
       { path: 'reports/delivery', canActivate: [menuGuard('reportDelivery')], loadComponent: () => import('./pages/reports/delivery-report/delivery-report.component').then(m => m.DeliveryReportComponent) },
       { path: 'reports/return', canActivate: [menuGuard('reportReturn')], loadComponent: () => import('./pages/reports/return-report/return-report.component').then(m => m.ReturnReportComponent) },
       { path: 'reports/payments', canActivate: [menuGuard('reportPayment')], loadComponent: () => import('./pages/reports/payment-report/payment-report.component').then(m => m.PaymentReportComponent) },
+      { path: 'system/attendance', canActivate: [menuGuard('staffAttendance')], loadComponent: () => import('./pages/system/staff-attendance/staff-attendance.component').then(m => m.StaffAttendanceComponent) },
+      { path: 'system/backup', canActivate: [menuGuard('systemBackup')], loadComponent: () => import('./pages/system/system-backup/system-backup.component').then(m => m.SystemBackupComponent) },
+      { path: 'system/whatsapp', canActivate: [menuGuard('whatsappSettings')], loadComponent: () => import('./pages/system/whatsapp-settings/whatsapp-settings.component').then(m => m.WhatsappSettingsComponent) },
       { path: 'invoice/:id', loadComponent: () => import('./pages/invoice/invoice.component').then(m => m.InvoiceComponent) }
     ]
   },

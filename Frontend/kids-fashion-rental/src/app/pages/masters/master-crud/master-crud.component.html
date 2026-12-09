@@ -1,99 +1,289 @@
 @if (!config) {
   <div class="alert-error">Master page configuration is missing.</div>
 } @else {
-<div class="page-header flex-between">
-  <div>
-    <h2>{{ config.title }}</h2>
-    <p class="breadcrumb">MASTERS / <strong>{{ config.title }}</strong></p>
-  </div>
-  @if (auth.canCreateMenu(config.type)) {
-    <button type="button" class="btn-primary" (click)="openAdd()" [disabled]="loading">
-      <i class="bi bi-plus-lg"></i> Add New
-    </button>
-  }
-</div>
-
-@if (loading && !rows.length) {
-  <div class="glass-card loading-box">Loading...</div>
-}
-
-<div class="ui-card filters">
-  <i class="bi bi-search"></i>
-  <input [(ngModel)]="search" placeholder="Search..." />
-</div>
-
-<div class="ui-card table-card table-wrap">
-  <table class="data-table">
-    <thead>
-      <tr>
-        @for (col of config.columns; track col.key) {
-          <th>{{ col.label }}</th>
-        }
-        <th>Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      @if (!filteredRows.length && !loading) {
-        <tr><td [attr.colspan]="config.columns.length + 1" class="empty-row">No records found</td></tr>
-      }
-      @for (row of filteredRows; track trackRow($index, row)) {
-        <tr class="row-hover">
-          @for (col of config.columns; track col.key) {
-            <td>
-              @if (col.key === 'colorCode' && row[col.key]) {
-                <span class="color-swatch" [style.background]="row[col.key]"></span>
-              }
-              @if (col.key === 'isActive') {
-                {{ row[col.key] ? 'Yes' : 'No' }}
-              } @else {
-                {{ row[col.key] }}
-              }
-            </td>
-          }
-          <td class="actions">
-            <button type="button" class="btn-sm" (click)="openEdit(row, true)">View</button>
-            @if (auth.canUpdateMenu(config.type)) {
-              <button type="button" class="btn-sm" (click)="openEdit(row)">Edit</button>
-            }
-            @if (auth.canDeleteMenu(config.type)) {
-              <button type="button" class="btn-sm danger" (click)="confirmDelete(row)">Delete</button>
-            }
-          </td>
-        </tr>
-      }
-    </tbody>
-  </table>
-</div>
-
-@if (showModal) {
-  <div class="app-modal-backdrop" (click)="closeModal()">
-    <div class="app-modal-panel ui-card slide-up" (click)="$event.stopPropagation()">
-      <h3>{{ modalTitle }}</h3>
-      @for (field of config.fields; track field.key) {
-        <label>{{ field.label }}</label>
-        @if (field.type === 'textarea') {
-          <textarea [(ngModel)]="form[field.key]" [disabled]="viewMode" rows="3"></textarea>
-        } @else if (field.type === 'number') {
-          <input type="number" [(ngModel)]="form[field.key]" [disabled]="viewMode" />
-        } @else if (field.type === 'checkbox') {
-          <div class="checkbox-row">
-            <input type="checkbox" [(ngModel)]="form[field.key]" [disabled]="viewMode" />
-            <span>Active</span>
-          </div>
-        } @else {
-          <input [(ngModel)]="form[field.key]" [disabled]="viewMode" />
-        }
-      }
-      <div class="modal-actions">
-        <button type="button" class="btn-outline" (click)="closeModal()" [disabled]="saving">Close</button>
-        @if (!viewMode) {
-          <button type="button" class="btn-primary" (click)="save()" [disabled]="saving">
-            {{ saving ? 'Saving...' : 'Save' }}
+  <div class="master-crud-page">
+    <div class="page-header flex-between anim-fade-in">
+      <div>
+        <span class="eyebrow-chip">
+          <i class="bi" [class.bi-shield-check]="config.type === 'role'" [class.bi-grid-fill]="config.type !== 'role'"></i>
+          {{ config.type === 'role' ? 'PLATFORM ACCESS' : 'CATALOG MASTERS' }}
+        </span>
+        <h2>{{ config.title }}</h2>
+        <p class="breadcrumb"><a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a> / {{ config.type === 'role' ? 'PLATFORM' : 'MASTERS' }} / <strong>{{ config.title }}</strong></p>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn-outline" (click)="load()" [disabled]="loading">
+          <i class="bi bi-arrow-clockwise" [class.spin]="loading"></i>
+          <span>Refresh</span>
+        </button>
+        @if (auth.canCreateMenu(config.type)) {
+          <button type="button" class="btn-primary" (click)="openAdd()" [disabled]="loading">
+            <i class="bi bi-plus-lg"></i>
+            <span>Add New</span>
           </button>
         }
       </div>
     </div>
+
+    <div class="ui-card toolbar-card anim-card">
+      <div class="toolbar-left">
+        <div class="search-box">
+          <i class="bi bi-search search-ico"></i>
+          <input
+            type="text"
+            class="search-field"
+            [(ngModel)]="search"
+            placeholder="Search {{ config.title }}..."
+          />
+          @if (search) {
+            <button type="button" class="clear-search" (click)="search = ''" title="Clear search">
+              <i class="bi bi-x-lg"></i>
+            </button>
+          }
+        </div>
+
+        @if (showCompanyPicker) {
+          <div class="company-filter">
+            <select [(ngModel)]="filterCompanyId" (change)="load()">
+              <option [ngValue]="null">All Companies</option>
+              @for (c of companies; track c['companyID']) {
+                <option [ngValue]="c['companyID']">{{ c['companyName'] }}</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+
+      <span class="record-count-pill">
+        <i class="bi bi-list-check"></i>
+        {{ filteredRows.length }} {{ filteredRows.length === 1 ? 'record' : 'records' }}
+      </span>
+    </div>
+
+    @if (loading && !rows.length) {
+      <div class="ui-card loading-box">
+        <div class="spinner-ring"></div>
+        <p>Loading {{ config.title }}...</p>
+      </div>
+    } @else {
+      <!-- Desktop Table -->
+      <div class="ui-card table-card desktop-only">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                @for (col of config.columns; track col.key) {
+                  <th>{{ col.label }}</th>
+                }
+                @if (showCompanyPicker) {
+                  <th>Company</th>
+                }
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (!filteredRows.length) {
+                <tr>
+                  <td [attr.colspan]="config.columns.length + (showCompanyPicker ? 2 : 1)" class="empty-row">
+                    <i class="bi bi-inbox"></i>
+                    <p>No records found</p>
+                  </td>
+                </tr>
+              }
+              @for (row of filteredRows; track trackRow($index, row)) {
+                <tr class="row-hover">
+                  @for (col of config.columns; track col.key) {
+                    <td>
+                      @if (col.key === config.idField) {
+                        <span class="id-chip">#{{ row[col.key] }}</span>
+                      } @else if (col.key === 'colorCode') {
+                        <div class="color-cell">
+                          @if (row[col.key]) {
+                            <span class="color-swatch" [style.background]="row[col.key]"></span>
+                            <code class="hex-code">{{ row[col.key] }}</code>
+                          } @else {
+                            <span class="text-muted">—</span>
+                          }
+                        </div>
+                      } @else if (col.key === 'isActive') {
+                        <span class="status-pill" [class.active]="row[col.key]" [class.inactive]="!row[col.key]">
+                          <i class="bi bi-circle-fill dot"></i>
+                          {{ row[col.key] ? 'Active' : 'Inactive' }}
+                        </span>
+                      } @else if (col.key === 'dataScope') {
+                        <span class="scope-pill">{{ row[col.key] || 'CompanyAll' }}</span>
+                      } @else {
+                        <span [class.primary-cell]="col.key === primaryLabelKey">{{ row[col.key] || '—' }}</span>
+                      }
+                    </td>
+                  }
+                  @if (showCompanyPicker) {
+                    <td>
+                      <span class="company-pill">{{ companyName(row['companyID']) || '—' }}</span>
+                    </td>
+                  }
+                  <td class="actions text-end">
+                    <div class="action-group">
+                      <button type="button" class="btn-act view" (click)="openEdit(row, true)" title="View">
+                        <i class="bi bi-eye"></i><span>View</span>
+                      </button>
+                      @if (auth.canUpdateMenu(config.type)) {
+                        <button type="button" class="btn-act edit" (click)="openEdit(row)" title="Edit">
+                          <i class="bi bi-pencil"></i><span>Edit</span>
+                        </button>
+                      }
+                      @if (auth.canDeleteMenu(config.type)) {
+                        <button type="button" class="btn-act danger" (click)="confirmDelete(row)" title="Delete">
+                          <i class="bi bi-trash"></i><span>Delete</span>
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Mobile Cards View -->
+      <div class="mobile-only mobile-cards">
+        @if (!filteredRows.length) {
+          <div class="ui-card empty-mobile">
+            <i class="bi bi-inbox"></i>
+            <p>No records found</p>
+          </div>
+        }
+        @for (row of filteredRows; track trackRow($index, row)) {
+          <div class="ui-card master-card">
+            <div class="mc-head">
+              <div class="mc-title-wrap">
+                <span class="id-chip">#{{ row[config.idField] }}</span>
+                <strong class="mc-title">{{ row[primaryLabelKey] || '—' }}</strong>
+              </div>
+              @if (row['isActive'] !== undefined && row['isActive'] !== null) {
+                <span class="status-pill" [class.active]="row['isActive']" [class.inactive]="!row['isActive']">
+                  {{ row['isActive'] ? 'Active' : 'Inactive' }}
+                </span>
+              }
+            </div>
+
+            <div class="mc-meta">
+              @for (col of config.columns; track col.key) {
+                @if (col.key !== config.idField && col.key !== primaryLabelKey && col.key !== 'isActive') {
+                  <div class="mc-row">
+                    <span>{{ col.label }}</span>
+                    @if (col.key === 'colorCode' && row[col.key]) {
+                      <div class="color-cell">
+                        <span class="color-swatch" [style.background]="row[col.key]"></span>
+                        <code class="hex-code">{{ row[col.key] }}</code>
+                      </div>
+                    } @else {
+                      <strong>{{ row[col.key] ?? '—' }}</strong>
+                    }
+                  </div>
+                }
+              }
+              @if (showCompanyPicker && companyName(row['companyID'])) {
+                <div class="mc-row">
+                  <span>Company</span>
+                  <strong>{{ companyName(row['companyID']) }}</strong>
+                </div>
+              }
+            </div>
+
+            <div class="mc-actions">
+              <button type="button" class="btn-act view" (click)="openEdit(row, true)">
+                <i class="bi bi-eye"></i><span>View</span>
+              </button>
+              @if (auth.canUpdateMenu(config.type)) {
+                <button type="button" class="btn-act edit" (click)="openEdit(row)">
+                  <i class="bi bi-pencil"></i><span>Edit</span>
+                </button>
+              }
+              @if (auth.canDeleteMenu(config.type)) {
+                <button type="button" class="btn-act danger" (click)="confirmDelete(row)">
+                  <i class="bi bi-trash"></i><span>Delete</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    @if (showModal) {
+      <div class="app-modal-backdrop" (click)="closeModal()">
+        <div class="app-modal-panel ui-card master-modal slide-up" (click)="$event.stopPropagation()">
+          <div class="mm-head">
+            <h3>{{ modalTitle }}</h3>
+            <button type="button" class="mm-close" (click)="closeModal()" [disabled]="saving">
+              <i class="bi bi-x-lg"></i>
+            </button>
+          </div>
+
+          <div class="mm-body">
+            @if (showCompanyPicker && !form[config.idField]) {
+              <div class="form-field">
+                <label>Company</label>
+                <select [(ngModel)]="form['companyID']" [disabled]="viewMode">
+                  @for (c of companies; track c['companyID']) {
+                    <option [ngValue]="c['companyID']">{{ c['companyName'] }}</option>
+                  }
+                </select>
+              </div>
+            }
+
+            @for (field of config.fields; track field.key) {
+              <div class="form-field">
+                <label>{{ field.label }}</label>
+                @if (field.type === 'textarea') {
+                  <textarea [(ngModel)]="form[field.key]" [disabled]="viewMode" rows="3"></textarea>
+                } @else if (field.type === 'number') {
+                  <input type="number" [(ngModel)]="form[field.key]" [disabled]="viewMode" />
+                } @else if (field.type === 'color') {
+                  <div class="color-input-row">
+                    <input
+                      type="color"
+                      class="color-picker"
+                      [(ngModel)]="form[field.key]"
+                      [disabled]="viewMode"
+                    />
+                    <input
+                      type="text"
+                      [(ngModel)]="form[field.key]"
+                      [disabled]="viewMode"
+                      placeholder="#000000"
+                    />
+                  </div>
+                } @else if (field.type === 'select') {
+                  <select [(ngModel)]="form[field.key]" [disabled]="viewMode">
+                    @for (opt of field.options || []; track opt.value) {
+                      <option [ngValue]="opt.value">{{ opt.label }}</option>
+                    }
+                  </select>
+                } @else if (field.type === 'checkbox') {
+                  <label class="checkbox-row">
+                    <input type="checkbox" [(ngModel)]="form[field.key]" [disabled]="viewMode" />
+                    <span>Active</span>
+                  </label>
+                } @else {
+                  <input [(ngModel)]="form[field.key]" [disabled]="viewMode" />
+                }
+              </div>
+            }
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-outline" (click)="closeModal()" [disabled]="saving">Close</button>
+            @if (!viewMode) {
+              <button type="button" class="btn-primary" (click)="save()" [disabled]="saving">
+                {{ saving ? 'Saving...' : 'Save' }}
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    }
   </div>
 }
-}
-

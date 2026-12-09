@@ -8,36 +8,40 @@
       </div>
       <h2>Return Report</h2>
       <p class="breadcrumb">
-        REPORTS / <strong>Return Report</strong> · Track scheduled returns, product inspections & security deposit refunds
+        <a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a> / <a routerLink="/reports">REPORTS</a> / <strong>Return Report</strong>
       </p>
     </div>
 
     <!-- Action Toolbar -->
-    <div class="toolbar-actions no-print flex-gap align-center">
-      <div class="date-group" style="min-width: 160px;">
-        <app-custom-datepicker label="From:" [(ngModel)]="fromDate" (dateChange)="load()"></app-custom-datepicker>
+    <div class="toolbar-actions no-print">
+      <div class="date-pair-row">
+        <div class="date-group">
+          <app-custom-datepicker label="From:" [(ngModel)]="fromDate" (dateChange)="load()"></app-custom-datepicker>
+        </div>
+        <div class="date-group">
+          <app-custom-datepicker label="To:" [(ngModel)]="toDate" (dateChange)="load()"></app-custom-datepicker>
+        </div>
       </div>
-      <div class="date-group" style="min-width: 160px;">
-        <app-custom-datepicker label="To:" [(ngModel)]="toDate" (dateChange)="load()"></app-custom-datepicker>
+      <div class="toolbar-btns">
+        <button type="button" class="btn-primary btn-refresh" (click)="load()" [disabled]="loading" title="Refresh return records">
+          <i class="bi bi-arrow-clockwise" [class.spin]="loading"></i>
+          <span>Refresh</span>
+        </button>
+        <button type="button" class="btn-outline" (click)="setToday()" [class.active-btn]="fromDate === toDate && fromDate" title="Today's returns">
+          Today
+        </button>
+        <button type="button" class="btn-outline" (click)="clearDates()" [class.active-btn]="!fromDate && !toDate" title="Show all dates">
+          All Dates
+        </button>
+        <button type="button" class="btn-outline" (click)="print()" title="Print report">
+          <i class="bi bi-printer"></i>
+          <span>Print</span>
+        </button>
+        <button type="button" class="btn-outline btn-guide-toggle" (click)="togglePolicyGuide()" [class.active]="showPolicyGuide" title="View Return Policies & Rules">
+          <i class="bi bi-info-circle"></i>
+          <span>Policies</span>
+        </button>
       </div>
-      <button type="button" class="btn-primary btn-refresh" (click)="load()" [disabled]="loading" title="Refresh return records">
-        <i class="bi bi-arrow-clockwise" [class.spin]="loading"></i>
-        <span>Refresh</span>
-      </button>
-      <button type="button" class="btn-outline" (click)="setToday()" [class.active-btn]="fromDate === toDate && fromDate" title="Today's returns">
-        Today
-      </button>
-      <button type="button" class="btn-outline" (click)="clearDates()" [class.active-btn]="!fromDate && !toDate" title="Show all dates">
-        All Dates
-      </button>
-      <button type="button" class="btn-outline" (click)="print()" title="Print report">
-        <i class="bi bi-printer"></i>
-        <span>Print</span>
-      </button>
-      <button type="button" class="btn-outline btn-guide-toggle" (click)="togglePolicyGuide()" [class.active]="showPolicyGuide" title="View Return Policies & Rules">
-        <i class="bi bi-info-circle"></i>
-        <span>Policies</span>
-      </button>
     </div>
   </div>
 
@@ -574,6 +578,12 @@
           <label>Problem / Inspection Notes</label>
           <textarea class="field" [(ngModel)]="returnNotes" rows="3" placeholder="Note stains, tears, missing buttons, or repairs needed..."></textarea>
 
+          <app-damage-pic-uploader
+            [images]="damageImages"
+            (imagesChange)="damageImages = $event"
+            title="Damage Photos (Optional)">
+          </app-damage-pic-uploader>
+
           <label>Refund Mode</label>
           <div class="mode-btns">
             <button type="button" [class.active]="returnMode === 'Cash'" (click)="returnMode = 'Cash'">
@@ -718,6 +728,14 @@
         } @else {
           <p class="empty-modal-items">No product items found for this booking.</p>
         }
+
+        <app-damage-pic-uploader
+          [bookingId]="activeRow.bookingID"
+          [images]="activeRowDamageImages"
+          [autoSave]="true"
+          (imagesChange)="onRowDamageImagesChange($event)"
+          title="Damage Photos">
+        </app-damage-pic-uploader>
       </div>
 
       <div class="modal-footer">

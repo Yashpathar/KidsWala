@@ -4,6 +4,7 @@ import { ApiService } from './api.service';
 import { tap } from 'rxjs/operators';
 import { Observable } from 'rxjs';
 import { ApiResult, asArray, normalizeRow, pickField } from '../models/api.models';
+import { APP_MENUS } from '../config/menu-keys';
 
 export interface UserInfo {
   userID: number;
@@ -73,11 +74,15 @@ export class AuthService {
     return this.menuRights().length > 0;
   }
 
+  private hasAnyRightConfigured(rights: MenuRight[]): boolean {
+    return rights.some(r => !!(r.isView || r.isCreate || r.isUpdate || r.isDelete || r.canAccess));
+  }
+
   canViewMenu(menuKey: string): boolean {
     if (this.isPlatformAdmin()) return true;
 
     const rights = this.menuRights();
-    if (rights.length) {
+    if (rights.length && this.hasAnyRightConfigured(rights)) {
       const row = rights.find(r => r.menuKey === menuKey);
       if (!row) return false;
       return !!(
@@ -97,18 +102,29 @@ export class AuthService {
   }
 
   canCreateMenu(menuKey: string): boolean {
-    const row = this.menuRights().find(r => r.menuKey === menuKey);
-    return !!(row?.isCreate);
+    return this.hasMenuPermission(menuKey, 'isCreate');
   }
 
   canUpdateMenu(menuKey: string): boolean {
-    const row = this.menuRights().find(r => r.menuKey === menuKey);
-    return !!(row?.isUpdate);
+    return this.hasMenuPermission(menuKey, 'isUpdate');
   }
 
   canDeleteMenu(menuKey: string): boolean {
-    const row = this.menuRights().find(r => r.menuKey === menuKey);
-    return !!(row?.isDelete);
+    return this.hasMenuPermission(menuKey, 'isDelete');
+  }
+
+  private hasMenuPermission(menuKey: string, flag: 'isCreate' | 'isUpdate' | 'isDelete'): boolean {
+    if (this.isPlatformAdmin()) return true;
+    const rights = this.menuRights();
+    if (!rights.length || !this.hasAnyRightConfigured(rights)) return this.defaultMenuAccess(menuKey);
+    const row = rights.find(r => r.menuKey === menuKey);
+    if (!row) return false;
+    if (row[flag]) return true;
+    // Fallback for legacy role rows where only CanAccess was persisted
+    if (row.canAccess && !row.isView && !row.isCreate && !row.isUpdate && !row.isDelete) {
+      return true;
+    }
+    return false;
   }
 
   private defaultMenuAccess(menuKey: string): boolean {
@@ -124,15 +140,19 @@ export class AuthService {
         'product',
         'bookingAdd',
         'bookingList',
+        'billSearch',
+        'damagePics',
+        'bookingCalendar',
         'availabilityCheck',
         'reportDelivery',
-        'reportReturn'
+        'reportReturn',
+        'staffAttendance'
       ].includes(menuKey);
     }
     if (this.isBranchStaff()) {
-      return ['dashboard', 'bookingAdd', 'bookingList', 'availabilityCheck', 'reportDelivery', 'reportReturn'].includes(menuKey);
+      return ['dashboard', 'bookingAdd', 'bookingList', 'billSearch', 'damagePics', 'bookingCalendar', 'availabilityCheck', 'reportDelivery', 'reportReturn', 'staffAttendance'].includes(menuKey);
     }
-    return menuKey === 'dashboard';
+    return ['dashboard', 'bookingAdd', 'bookingList', 'billSearch', 'bookingCalendar', 'availabilityCheck', 'staffAttendance'].includes(menuKey);
   }
 
   private applyLoginResponse(res: ApiResult) {
@@ -192,7 +212,9 @@ export class AuthService {
   }
 
   getDashboardRoute(): string {
-    return '/dashboard';
+    if (this.canViewMenu('dashboard')) return '/dashboard';
+    const firstAllowed = APP_MENUS.find(m => m.route && this.canViewMenu(m.key));
+    return firstAllowed?.route || '/dashboard';
   }
 
   dataScope(): string {

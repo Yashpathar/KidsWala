@@ -4,7 +4,7 @@
       <i class="bi bi-box-seam me-2"></i>
       {{ isEditMode ? (viewOnly ? 'View Product Details' : 'Edit Product') : 'Add New Product' }}
     </h2>
-    <p class="breadcrumb">MASTERS / Product Master / <strong>{{ isEditMode ? 'Edit' : 'Add Product' }}</strong></p>
+    <p class="breadcrumb"><a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a> / MASTERS / <a routerLink="/masters/product">Product Master</a> / <strong>{{ isEditMode ? 'Edit' : 'Add Product' }}</strong></p>
   </div>
   <a routerLink="/masters/product" class="btn-outline">
     <i class="bi bi-arrow-left"></i> Back to Product List

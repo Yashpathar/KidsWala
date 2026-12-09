@@ -1,73 +1,133 @@
-<div class="page-header flex-between">
-  <div><h2>Branch Master</h2><p class="breadcrumb">Company → Branch setup</p></div>
-  @if (auth.canCreateMenu('branch')) {
-    <button type="button" class="btn-primary" (click)="openAdd()"><i class="bi bi-plus-lg"></i> Add Branch</button>
-  }
-</div>
-@if (message) { <div class="alert-success">{{ message }}</div> }
-<div class="ui-card table-card table-wrap">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Company</th>
-        <th>Branch Name</th>
-        <th>Code</th>
-        <th>Mobile</th>
-        <th>Email</th>
-        <th class="text-end">Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      @if (!rows.length) {
+<div class="platform-page">
+  <div class="page-header flex-between anim-fade-in">
+    <div>
+      <span class="eyebrow-chip"><i class="bi bi-shop"></i> PLATFORM ADMINISTRATION</span>
+      <h2>Branch Master</h2>
+      <p class="breadcrumb"><a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a> / PLATFORM / <strong>Branch Master</strong></p>
+    </div>
+    @if (auth.canCreateMenu('branch')) {
+      <button type="button" class="btn-primary" (click)="openAdd()"><i class="bi bi-plus-lg"></i> Add Branch</button>
+    }
+  </div>
+
+  @if (message) { <div class="alert-success">{{ message }}</div> }
+
+  <!-- Desktop Table -->
+  <div class="ui-card table-card table-wrap desktop-only">
+    <table class="data-table">
+      <thead>
         <tr>
-          <td colspan="6" class="empty-row text-center py-4 text-muted">
-            <i class="bi bi-shop fs-3 d-block mb-1"></i> No branches found in system. Click 'Add Branch' to create one.
-          </td>
+          <th>Company</th>
+          <th>Branch Name</th>
+          <th>Code</th>
+          <th>Mobile</th>
+          <th>Email</th>
+          <th class="text-end">Actions</th>
         </tr>
-      }
-      @for (b of rows; track b.branchID || b.BranchID) {
-        <tr class="row-hover">
-          <td>{{ b.companyName ?? b.CompanyName }}</td>
-          <td><strong>{{ b.branchName ?? b.BranchName }}</strong></td>
-          <td><span class="code-badge">{{ b.branchCode ?? b.BranchCode }}</span></td>
-          <td>{{ b.mobileNo }}</td>
-          <td>{{ b.email }}</td>
-          <td class="text-end">
-            @if (auth.canUpdateMenu('branch')) {
-              <button type="button" class="btn-sm" (click)="openEdit(b)"><i class="bi bi-pencil"></i> Edit</button>
-            }
-            @if (auth.canDeleteMenu('branch')) {
-              <button type="button" class="btn-sm danger ms-1" (click)="deleteBranch(b)"><i class="bi bi-trash"></i> Delete</button>
-            }
-          </td>
-        </tr>
-      }
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        @if (!rows.length) {
+          <tr>
+            <td colspan="6" class="empty-row text-center py-4 text-muted">
+              <i class="bi bi-shop fs-3 d-block mb-1"></i> No branches found. Click 'Add Branch' to create one.
+            </td>
+          </tr>
+        }
+        @for (b of rows; track b.branchID || b.BranchID) {
+          <tr class="row-hover">
+            <td>{{ b.companyName ?? b.CompanyName }}</td>
+            <td><strong>{{ b.branchName ?? b.BranchName }}</strong></td>
+            <td><span class="code-badge">{{ b.branchCode ?? b.BranchCode }}</span></td>
+            <td>{{ b.mobileNo || '—' }}</td>
+            <td>{{ b.email || '—' }}</td>
+            <td class="text-end">
+              <div class="row-actions">
+                @if (auth.canUpdateMenu('branch')) {
+                  <button type="button" class="btn-act edit" (click)="openEdit(b)"><i class="bi bi-pencil-square"></i> Edit</button>
+                }
+                @if (auth.canDeleteMenu('branch')) {
+                  <button type="button" class="btn-act danger" (click)="deleteBranch(b)"><i class="bi bi-trash"></i> Delete</button>
+                }
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Mobile Cards -->
+  <div class="mobile-only mobile-cards">
+    @for (b of rows; track b.branchID || b.BranchID) {
+      <div class="ui-card m-card">
+        <div class="mc-top">
+          <div>
+            <strong>{{ b.branchName ?? b.BranchName }}</strong>
+            <small>{{ b.companyName ?? b.CompanyName }}</small>
+          </div>
+          <span class="code-badge">{{ b.branchCode ?? b.BranchCode }}</span>
+        </div>
+        <div class="mc-meta">
+          @if (b.mobileNo) { <span><i class="bi bi-telephone"></i> {{ b.mobileNo }}</span> }
+          @if (b.email) { <span><i class="bi bi-envelope"></i> {{ b.email }}</span> }
+        </div>
+        <div class="mc-actions">
+          @if (auth.canUpdateMenu('branch')) {
+            <button type="button" class="btn-act edit" (click)="openEdit(b)"><i class="bi bi-pencil-square"></i> Edit</button>
+          }
+          @if (auth.canDeleteMenu('branch')) {
+            <button type="button" class="btn-act danger" (click)="deleteBranch(b)"><i class="bi bi-trash"></i> Delete</button>
+          }
+        </div>
+      </div>
+    }
+  </div>
 </div>
+
 @if (showModal) {
   <div class="app-modal-backdrop" (click)="showModal=false">
-    <div class="app-modal-panel ui-card" (click)="$event.stopPropagation()">
-      <h3>{{ form.branchID ? 'Edit' : 'Add' }} Branch</h3>
-      <label>Company *</label>
-      <select [(ngModel)]="form.companyID">
-        @for (c of companies; track c.companyID) {
-          <option [ngValue]="c.companyID ?? c.CompanyID">{{ c.companyName ?? c.CompanyName }}</option>
-        }
-      </select>
-      <label>Branch Name *</label>
-      <input [(ngModel)]="form.branchName" />
-      <label>Branch Code</label>
-      <input [(ngModel)]="form.branchCode" />
-      <label>Mobile</label>
-      <input [(ngModel)]="form.mobileNo" />
-      <label>Email</label>
-      <input [(ngModel)]="form.email" />
-      <label>Address</label>
-      <textarea [(ngModel)]="form.address" rows="2"></textarea>
-      <div class="modal-actions">
+    <div class="app-modal-panel ui-card branch-modal" (click)="$event.stopPropagation()">
+      <div class="mm-head">
+        <h3><i class="bi bi-shop"></i> {{ form.branchID ? 'Edit' : 'Add' }} Branch</h3>
+        <button type="button" class="mm-close" (click)="showModal=false" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+      </div>
+
+      <div class="mm-body">
+        <div class="form-grid">
+          <div class="full">
+            <label>Company *</label>
+            <select [(ngModel)]="form.companyID">
+              @for (c of companies; track c.companyID) {
+                <option [ngValue]="c.companyID ?? c.CompanyID">{{ c.companyName ?? c.CompanyName }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label>Branch Name *</label>
+            <input [(ngModel)]="form.branchName" placeholder="e.g. Nikol Branch" />
+          </div>
+          <div>
+            <label>Branch Code</label>
+            <input [(ngModel)]="form.branchCode" placeholder="e.g. NIK01" />
+          </div>
+          <div>
+            <label>Mobile</label>
+            <input [(ngModel)]="form.mobileNo" placeholder="Phone number" />
+          </div>
+          <div>
+            <label>Email</label>
+            <input [(ngModel)]="form.email" placeholder="branch@domain.com" />
+          </div>
+          <div class="full">
+            <label>Address</label>
+            <textarea [(ngModel)]="form.address" rows="2" placeholder="Branch street address"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="mm-footer">
         <button type="button" class="btn-outline" (click)="showModal=false">Cancel</button>
-        <button type="button" class="btn-primary" (click)="save()" [disabled]="saving">Save</button>
+        <button type="button" class="btn-primary" (click)="save()" [disabled]="saving">Save Branch</button>
       </div>
     </div>
   </div>

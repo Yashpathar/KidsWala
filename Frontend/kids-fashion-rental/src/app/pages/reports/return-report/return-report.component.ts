@@ -1,15 +1,18 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { BookingReturnService } from '../../../core/services/booking-return.service';
 import { AlertService } from '../../../core/services/alert.service';
 import { ImageLightboxService } from '../../../core/services/image-lightbox.service';
+import { DamagePicService } from '../../../core/services/damage-pic.service';
 import { computeReturnRefund } from '../../../core/utils/booking-return.util';
 import { normalizeRow, normalizeRows, pickField, pickId } from '../../../core/models/api.models';
 import { environment } from '../../../../environments/environment';
 import { CustomDatePickerComponent } from '../../../shared/components/custom-date-picker/custom-date-picker.component';
+import { DamagePicUploaderComponent } from '../../../shared/components/damage-pic-uploader/damage-pic-uploader.component';
 
 export interface ReturnReportRow {
   bookingID: number;
@@ -29,12 +32,13 @@ export interface ReturnReportRow {
   actualReturnDate?: string;
   deliverySession?: string;
   returnSession?: string;
+  damageImage?: string;
 }
 
 @Component({
   selector: 'app-return-report',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, FormsModule, CustomDatePickerComponent],
+  imports: [CurrencyPipe, DatePipe, FormsModule, CustomDatePickerComponent, RouterLink, DamagePicUploaderComponent],
   templateUrl: './return-report.component.html',
   styleUrl: './return-report.component.scss'
 })
@@ -43,6 +47,7 @@ export class ReturnReportComponent implements OnInit {
   private auth = inject(AuthService);
   private returnService = inject(BookingReturnService);
   private alert = inject(AlertService);
+  private damagePic = inject(DamagePicService);
   lightbox = inject(ImageLightboxService);
 
   rows: ReturnReportRow[] = [];
@@ -74,6 +79,8 @@ export class ReturnReportComponent implements OnInit {
   refundManual = false;
   returnMode: 'Cash' | 'Online' = 'Cash';
   returnTxn = '';
+  damageImages: string[] = [];
+  activeRowDamageImages: string[] = [];
 
   ngOnInit() {
     this.load();
@@ -216,7 +223,8 @@ export class ReturnReportComponent implements OnInit {
       bookingStatus: String(pickField<string>(r, 'bookingStatus', 'BookingStatus') ?? ''),
       actualReturnDate: pickField<string>(r, 'actualReturnDate', 'ActualReturnDate'),
       deliverySession: String(pickField<string>(r, 'deliverySession', 'DeliverySession') ?? ''),
-      returnSession: String(pickField<string>(r, 'returnSession', 'ReturnSession') ?? '')
+      returnSession: String(pickField<string>(r, 'returnSession', 'ReturnSession') ?? ''),
+      damageImage: String(pickField<string>(r, 'damageImage', 'DamageImage') ?? '')
     };
   }
 
@@ -226,6 +234,7 @@ export class ReturnReportComponent implements OnInit {
 
   openProductDetails(r: ReturnReportRow) {
     this.activeRow = r;
+    this.activeRowDamageImages = this.damagePic.parseDamageImages(r.damageImage);
     this.productDetailsOpen = true;
     this.productDetailsLoading = true;
     this.activeBookingDetails = null;
@@ -235,6 +244,11 @@ export class ReturnReportComponent implements OnInit {
         this.productDetailsLoading = false;
         if (res.success && res.data) {
           this.activeBookingDetails = res.data;
+          const header = res.data.header ?? res.data.Header;
+          if (header) {
+            const rawImg = pickField<string>(normalizeRow(header), 'damageImage', 'DamageImage');
+            this.activeRowDamageImages = this.damagePic.parseDamageImages(rawImg);
+          }
         }
       },
       error: () => {
@@ -243,12 +257,20 @@ export class ReturnReportComponent implements OnInit {
     });
   }
 
+  onRowDamageImagesChange(imgs: string[]) {
+    this.activeRowDamageImages = imgs;
+    if (this.activeRow) {
+      this.activeRow.damageImage = this.damagePic.serializeDamageImages(imgs);
+    }
+  }
+
   openReturn(r: ReturnReportRow) {
     this.activeRow = r;
     this.scheduledReturnDate = r.returnDate.substring(0, 10);
     this.returnDate = this.today();
     this.damageDeduction = 0;
     this.returnNotes = '';
+    this.damageImages = this.damagePic.parseDamageImages(r.damageImage);
     this.refundManual = false;
     this.returnMode = 'Cash';
     this.returnTxn = '';
@@ -263,6 +285,11 @@ export class ReturnReportComponent implements OnInit {
       next: res => {
         if (res.success && res.data) {
           this.activeBookingDetails = res.data;
+          const header = res.data.header ?? res.data.Header;
+          if (header && !this.damageImages.length) {
+            const rawImg = pickField<string>(normalizeRow(header), 'damageImage', 'DamageImage');
+            this.damageImages = this.damagePic.parseDamageImages(rawImg);
+          }
         }
       }
     });
@@ -338,6 +365,7 @@ export class ReturnReportComponent implements OnInit {
         actualReturnDate: this.returnDate,
         damageDeductionAmount: this.damageDeduction,
         returnNotes: notes,
+        damageImage: this.damagePic.serializeDamageImages(this.damageImages),
         refundAmount: this.refundAmount,
         paymentMode: this.returnMode,
         transactionNo: this.returnTxn

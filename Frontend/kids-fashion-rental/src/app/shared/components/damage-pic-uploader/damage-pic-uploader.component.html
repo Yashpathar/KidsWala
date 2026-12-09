@@ -1,0 +1,57 @@
+<div class="damage-pic-box">
+  <div class="dp-head">
+    <div class="dp-title">
+      <i class="bi bi-camera-fill"></i>
+      <span>{{ title }} ({{ images.length }})</span>
+    </div>
+    @if (!readonly) {
+      <label class="dp-upload-btn" [class.disabled]="uploading || saving">
+        @if (uploading || saving) {
+          <i class="bi bi-arrow-repeat spin"></i>
+          <span>{{ uploading ? 'Uploading...' : 'Saving...' }}</span>
+        } @else {
+          <i class="bi bi-plus-circle-fill"></i>
+          <span>Add Damage Pic</span>
+        }
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          [disabled]="uploading || saving"
+          (change)="onFilesSelected($event)"
+        />
+      </label>
+    }
+  </div>
+
+  @if (!images.length) {
+    <p class="dp-empty">
+      {{ readonly ? 'No damage photos attached.' : 'No damage photos added yet. Upload clear photos of any tear, stain, or damage.' }}
+    </p>
+  } @else {
+    <div class="dp-grid">
+      @for (img of images; track img + $index; let idx = $index) {
+        <div class="dp-item">
+          <img
+            [src]="photoUrl(img)"
+            alt="Damage photo {{ idx + 1 }}"
+            class="dp-thumb"
+            title="Click to view full size"
+            (click)="lightbox.open(photoUrl(img), 'Damage Photo #' + (idx + 1), $event)"
+          />
+          @if (!readonly) {
+            <button
+              type="button"
+              class="dp-remove"
+              (click)="removePhoto(idx)"
+              [disabled]="saving"
+              title="Remove photo">
+              <i class="bi bi-x-lg"></i>
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>

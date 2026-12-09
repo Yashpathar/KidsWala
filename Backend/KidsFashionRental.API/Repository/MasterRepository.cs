@@ -63,6 +63,73 @@ BEGIN
       C.CustomerID DESC;
 END";
                 cmd.ExecuteNonQuery();
+
+                using (var rrCmd = conn.CreateCommand())
+                {
+                    rrCmd.CommandText = @"
+IF COL_LENGTH('tblRoleRights', 'IsView') IS NULL
+    ALTER TABLE tblRoleRights ADD IsView BIT NOT NULL DEFAULT 0;
+IF COL_LENGTH('tblRoleRights', 'IsCreate') IS NULL
+    ALTER TABLE tblRoleRights ADD IsCreate BIT NOT NULL DEFAULT 0;
+IF COL_LENGTH('tblRoleRights', 'IsUpdate') IS NULL
+    ALTER TABLE tblRoleRights ADD IsUpdate BIT NOT NULL DEFAULT 0;
+IF COL_LENGTH('tblRoleRights', 'IsDelete') IS NULL
+    ALTER TABLE tblRoleRights ADD IsDelete BIT NOT NULL DEFAULT 0;";
+                    rrCmd.ExecuteNonQuery();
+                }
+
+                using (var getRrCmd = conn.CreateCommand())
+                {
+                    getRrCmd.CommandText = @"
+CREATE OR ALTER PROCEDURE SP_GetRoleRights @RoleID INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT MenuKey,
+           CanAccess,
+           ISNULL(IsView, CanAccess) AS IsView,
+           ISNULL(IsCreate, CanAccess) AS IsCreate,
+           ISNULL(IsUpdate, CanAccess) AS IsUpdate,
+           ISNULL(IsDelete, CanAccess) AS IsDelete
+    FROM tblRoleRights
+    WHERE RoleID = @RoleID;
+END";
+                    getRrCmd.ExecuteNonQuery();
+                }
+
+                using (var saveRrCmd = conn.CreateCommand())
+                {
+                    saveRrCmd.CommandText = @"
+CREATE OR ALTER PROCEDURE SP_SaveRoleRights
+    @RoleID INT,
+    @RightsJson NVARCHAR(MAX)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    DELETE FROM tblRoleRights WHERE RoleID = @RoleID;
+
+    INSERT INTO tblRoleRights(RoleID, MenuKey, CanAccess, IsView, IsCreate, IsUpdate, IsDelete)
+    SELECT @RoleID,
+           j.MenuKey,
+           CASE WHEN ISNULL(j.IsView, 0) = 1 OR ISNULL(j.IsCreate, 0) = 1 OR ISNULL(j.IsUpdate, 0) = 1 OR ISNULL(j.IsDelete, 0) = 1 THEN 1 ELSE 0 END,
+           ISNULL(j.IsView, 0),
+           ISNULL(j.IsCreate, 0),
+           ISNULL(j.IsUpdate, 0),
+           ISNULL(j.IsDelete, 0)
+    FROM OPENJSON(@RightsJson)
+    WITH (
+        MenuKey VARCHAR(100) '$.menuKey',
+        IsView BIT '$.isView',
+        IsCreate BIT '$.isCreate',
+        IsUpdate BIT '$.isUpdate',
+        IsDelete BIT '$.isDelete'
+    ) j
+    WHERE j.MenuKey IS NOT NULL AND LTRIM(RTRIM(j.MenuKey)) <> '';
+
+    SELECT 1 AS Success, 'Rights saved' AS Message;
+END";
+                    saveRrCmd.ExecuteNonQuery();
+                }
                 _dbInitialized = true;
             }
             catch

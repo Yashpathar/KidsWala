@@ -1,0 +1,301 @@
+<div class="attendance-page">
+  <div class="page-header flex-between anim-fade-in">
+    <div>
+      <span class="eyebrow-chip"><i class="bi bi-fingerprint"></i> SYSTEM ADMINISTRATION</span>
+      <h2>Staff Attendance & Booking Count</h2>
+      <p class="breadcrumb"><a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a> / SYSTEM / <strong>Staff Attendance</strong></p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn-outline" (click)="loadStatus(); loadList()" [disabled]="loadingList">
+        <i class="bi bi-arrow-clockwise" [class.spin]="loadingList"></i>
+        <span>Refresh</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Live Punch In / Punch Out Hero Card -->
+  <div class="punch-hero anim-slide-up">
+    <div class="ph-left">
+      <div class="ph-avatar">{{ (auth.currentUser()?.fullName || 'S').charAt(0).toUpperCase() }}</div>
+      <div class="ph-info">
+        <div class="ph-badges">
+          <span class="ph-pill" [class.online]="status?.isPunchedIn">
+            <i class="bi bi-circle-fill dot"></i>
+            {{ status?.isPunchedIn ? 'Active on Shift' : (status?.latestTodayShift ? 'Shift Completed Today' : 'Not Punched In Yet') }}
+          </span>
+          <span class="ph-pill muted">{{ auth.currentUser()?.roleName || 'Staff' }}</span>
+          <span class="ph-pill gold"><i class="bi bi-bag-check-fill"></i> {{ status?.todayBookingCount ?? 0 }} Bookings Today</span>
+          <span class="ph-pill muted"><i class="bi bi-calendar-check"></i> {{ status?.monthPresentDays ?? 0 }} Days This Month</span>
+        </div>
+
+        <h3>{{ auth.currentUser()?.fullName || auth.currentUser()?.userName }}</h3>
+
+        <div class="ph-clock-row">
+          <span class="clock-item"><i class="bi bi-clock-fill"></i> Current Time: <strong>{{ now | date:'hh:mm:ss a' }}</strong></span>
+          @if (status?.isPunchedIn && status?.activeShift) {
+            <span class="clock-item active">
+              <i class="bi bi-stopwatch-fill"></i> Punched In at <strong>{{ status!.activeShift!.punchInTime | date:'hh:mm a' }}</strong> · Duration: <strong class="timer-val">{{ activeElapsedLabel }}</strong>
+            </span>
+          } @else if (status?.latestTodayShift?.punchOutTime) {
+            <span class="clock-item">
+              <i class="bi bi-check2-all"></i> Last Shift: <strong>{{ status!.latestTodayShift!.punchInTime | date:'hh:mm a' }} – {{ status!.latestTodayShift!.punchOutTime | date:'hh:mm a' }}</strong> ({{ formatDuration(status!.latestTodayShift!.workingMinutes) }})
+            </span>
+          }
+        </div>
+
+        <div class="ph-note-wrap">
+          <input
+            type="text"
+            class="ph-note-input"
+            [(ngModel)]="punchNotes"
+            placeholder="Optional shift remark (e.g. Morning counter, handover note)..."
+            [disabled]="punchSaving"
+          />
+        </div>
+      </div>
+    </div>
+
+    <div class="ph-actions">
+      @if (!status?.isPunchedIn) {
+        <button type="button" class="btn-punch-in" (click)="onPunchIn()" [disabled]="punchSaving || loadingStatus">
+          <i class="bi" [ngClass]="punchSaving ? 'bi-arrow-repeat spin' : 'bi-box-arrow-in-right'"></i>
+          <span>{{ punchSaving ? 'Punching In...' : 'Punch In' }}</span>
+        </button>
+      } @else {
+        <button type="button" class="btn-punch-out" (click)="onPunchOut()" [disabled]="punchSaving || loadingStatus">
+          <i class="bi" [ngClass]="punchSaving ? 'bi-arrow-repeat spin' : 'bi-box-arrow-right'"></i>
+          <span>{{ punchSaving ? 'Punching Out...' : 'Punch Out' }}</span>
+        </button>
+      }
+      <small class="ph-hint">{{ now | date:'EEEE, dd MMM yyyy' }}</small>
+    </div>
+  </div>
+
+  <!-- 4 Summary KPI Cards -->
+  <div class="kpi-strip">
+    <div class="kpi-card active">
+      <div class="kpi-icon"><i class="bi bi-person-check-fill"></i></div>
+      <div class="kpi-info">
+        <span class="kpi-lbl">Active Staff Now</span>
+        <strong class="kpi-val">{{ activeStaffCount }}</strong>
+        <small class="kpi-sub">Currently punched in</small>
+      </div>
+    </div>
+
+    <div class="kpi-card shifts">
+      <div class="kpi-icon"><i class="bi bi-clock-history"></i></div>
+      <div class="kpi-info">
+        <span class="kpi-lbl">Shift Logs</span>
+        <strong class="kpi-val">{{ filteredRecords.length }}</strong>
+        <small class="kpi-sub">Punch entries in range</small>
+      </div>
+    </div>
+
+    <div class="kpi-card bookings">
+      <div class="kpi-icon"><i class="bi bi-journal-check"></i></div>
+      <div class="kpi-info">
+        <span class="kpi-lbl">Staff Bookings</span>
+        <strong class="kpi-val">{{ totalBookingsInRange }}</strong>
+        <small class="kpi-sub">Bookings created in range</small>
+      </div>
+    </div>
+
+    <div class="kpi-card hours">
+      <div class="kpi-icon"><i class="bi bi-hourglass-split"></i></div>
+      <div class="kpi-info">
+        <span class="kpi-lbl">Total Hours Worked</span>
+        <strong class="kpi-val">{{ formatDuration(totalMinutesInRange) }}</strong>
+        <small class="kpi-sub">Combined logged hours</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Staff Attendance & Booking Count Cards -->
+  @if (staffSummary.length) {
+    <div class="ui-card section-card">
+      <div class="section-head">
+        <div class="sh-title">
+          <span class="head-ico"><i class="bi bi-people-fill"></i></span>
+          <div>
+            <h3>Staff Attendance & Booking Summary</h3>
+            <p>Click any staff card to filter punch records below</p>
+          </div>
+        </div>
+        @if (selectedUserId !== null) {
+          <button type="button" class="btn-clear-staff" (click)="selectedUserId = null">
+            <i class="bi bi-x-circle"></i> Show All Staff
+          </button>
+        }
+      </div>
+
+      <div class="section-body">
+        <div class="staff-cards-grid">
+          @for (s of staffSummary; track s.userID) {
+            <button type="button" class="staff-stat-card" [class.selected]="selectedUserId === s.userID" (click)="toggleStaff(s.userID)">
+              <div class="ss-top">
+                <div class="ss-user">
+                  <div class="ss-avatar">{{ (s.fullName || 'S').charAt(0).toUpperCase() }}</div>
+                  <div class="ss-names">
+                    <strong>{{ s.fullName }}</strong>
+                    <small>{{ s.roleName }}</small>
+                  </div>
+                </div>
+                <span class="ss-live" [class.on]="s.activeNow">
+                  <i class="bi bi-circle-fill"></i> {{ s.activeNow ? 'In' : 'Out' }}
+                </span>
+              </div>
+
+              <div class="ss-metrics">
+                <div>
+                  <span>Bookings</span>
+                  <strong class="bk-val">{{ s.bookingCount }}</strong>
+                </div>
+                <div>
+                  <span>Present</span>
+                  <strong>{{ s.presentDays }}d</strong>
+                </div>
+                <div>
+                  <span>Worked</span>
+                  <strong>{{ formatDuration(s.totalWorkingMinutes) }}</strong>
+                </div>
+              </div>
+
+              <div class="ss-foot">
+                <span>Rent Booked:</span>
+                <strong>{{ s.totalRentAmount | currency:'INR':'symbol':'1.0-0' }}</strong>
+              </div>
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Filter Bar & Attendance Register Table -->
+  <div class="ui-card section-card">
+    <div class="section-head">
+      <div class="sh-title">
+        <span class="head-ico"><i class="bi bi-calendar2-week-fill"></i></span>
+        <div>
+          <h3>Punch In / Punch Out Register</h3>
+          <p>Daily staff clock-in times, shift durations & bookings created</p>
+        </div>
+      </div>
+
+      <div class="filter-controls">
+        <div class="dp-wrap">
+          <app-custom-datepicker label="From" [(ngModel)]="fromDate" (dateChange)="loadList()"></app-custom-datepicker>
+        </div>
+        <div class="dp-wrap">
+          <app-custom-datepicker label="To" [(ngModel)]="toDate" (dateChange)="loadList()"></app-custom-datepicker>
+        </div>
+        <select class="staff-select" [(ngModel)]="selectedUserId">
+          <option [ngValue]="null">All Staff ({{ staffSummary.length }})</option>
+          @for (s of staffSummary; track s.userID) {
+            <option [ngValue]="s.userID">{{ s.fullName }} ({{ s.bookingCount }} bookings)</option>
+          }
+        </select>
+        <button type="button" class="btn-outline btn-sm" (click)="setToday()">Today</button>
+        <button type="button" class="btn-outline btn-sm" (click)="setThisMonth()">This Month</button>
+      </div>
+    </div>
+
+    <div class="section-body">
+      @if (loadingList) {
+        <div class="empty-box">
+          <div class="spinner-ring"></div>
+          <p>Loading staff attendance & booking counts...</p>
+        </div>
+      } @else if (!filteredRecords.length) {
+        <div class="empty-box">
+          <i class="bi bi-calendar-x"></i>
+          <h4>No Attendance Entries Found</h4>
+          <p>No punch-in records exist for the selected date range and staff filter.</p>
+        </div>
+      } @else {
+        <!-- Desktop Table -->
+        <div class="table-responsive desktop-only">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Staff Member</th>
+                <th>Date</th>
+                <th>Punch In</th>
+                <th>Punch Out</th>
+                <th>Duration</th>
+                <th class="text-center">Bookings</th>
+                <th class="text-end">Rent Booked</th>
+                <th>Status</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of filteredRecords; track r.attendanceID) {
+                <tr>
+                  <td>
+                    <div class="tbl-staff">
+                      <strong>{{ r.fullName }}</strong>
+                      <small>{{ r.roleName }} · {{ r.branchName }}</small>
+                    </div>
+                  </td>
+                  <td>{{ r.attendanceDate | date:'dd-MM-yyyy' }}</td>
+                  <td class="fw-bold text-success">{{ r.punchInTime | date:'hh:mm a' }}</td>
+                  <td>
+                    @if (r.punchOutTime) {
+                      <span class="fw-bold">{{ r.punchOutTime | date:'hh:mm a' }}</span>
+                    } @else {
+                      <span class="text-muted">—</span>
+                    }
+                  </td>
+                  <td class="font-monospace fw-bold">{{ formatDuration(liveShiftMinutes(r)) }}</td>
+                  <td class="text-center">
+                    <span class="bk-pill"><i class="bi bi-bag-check"></i> {{ r.bookingCount }}</span>
+                  </td>
+                  <td class="text-end font-monospace">{{ r.totalRentAmount | currency:'INR':'symbol':'1.0-0' }}</td>
+                  <td>
+                    @if (!r.punchOutTime) {
+                      <span class="shift-badge active"><i class="bi bi-circle-fill"></i> On Shift</span>
+                    } @else {
+                      <span class="shift-badge done"><i class="bi bi-check2"></i> Completed</span>
+                    }
+                  </td>
+                  <td class="notes-col">{{ r.notes || '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Mobile Cards -->
+        <div class="mobile-only mobile-cards">
+          @for (r of filteredRecords; track r.attendanceID) {
+            <div class="m-att-card">
+              <div class="ma-top">
+                <div>
+                  <strong>{{ r.fullName }}</strong>
+                  <small>{{ r.attendanceDate | date:'dd-MM-yyyy' }} · {{ r.roleName }}</small>
+                </div>
+                @if (!r.punchOutTime) {
+                  <span class="shift-badge active"><i class="bi bi-circle-fill"></i> On Shift</span>
+                } @else {
+                  <span class="shift-badge done"><i class="bi bi-check2"></i> Completed</span>
+                }
+              </div>
+
+              <div class="ma-times">
+                <div><span>Punch In</span><strong class="text-success">{{ r.punchInTime | date:'hh:mm a' }}</strong></div>
+                <div><span>Punch Out</span><strong>{{ r.punchOutTime ? (r.punchOutTime | date:'hh:mm a') : 'Active' }}</strong></div>
+                <div><span>Duration</span><strong>{{ formatDuration(liveShiftMinutes(r)) }}</strong></div>
+                <div><span>Bookings</span><strong class="bk-val">{{ r.bookingCount }}</strong></div>
+              </div>
+
+              @if (r.notes) {
+                <small class="ma-notes"><i class="bi bi-journal-text"></i> {{ r.notes }}</small>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</div>

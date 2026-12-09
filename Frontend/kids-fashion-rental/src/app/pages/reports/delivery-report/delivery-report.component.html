@@ -1,86 +1,177 @@
-<div class="page-header flex-between">
-  <div>
-    <h2>Delivery Report</h2>
-    <p class="breadcrumb">REPORTS / <strong>Delivery Report</strong></p>
-  </div>
-  <div class="actions no-print flex-gap align-center">
-    <div class="date-group" style="min-width: 165px;">
-      <app-custom-datepicker label="From:" [(ngModel)]="fromDate" (dateChange)="load()"></app-custom-datepicker>
+<div class="delivery-report-page slide-up">
+  <div class="report-header">
+    <div class="header-info">
+      <div class="header-tag">
+        <i class="bi bi-truck"></i>
+        <span>Rental Deliveries & Dispatch</span>
+      </div>
+      <h2>Delivery Report</h2>
+      <p class="breadcrumb"><a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a> / <a routerLink="/reports">REPORTS</a> / <strong>Delivery Report</strong></p>
     </div>
-    <div class="date-group" style="min-width: 165px;">
-      <app-custom-datepicker label="To:" [(ngModel)]="toDate" (dateChange)="load()"></app-custom-datepicker>
-    </div>
-    <button type="button" class="btn-primary" (click)="load()" [disabled]="loading">Refresh</button>
-    <button type="button" class="btn-outline" (click)="setToday()">Today</button>
-    <button type="button" class="btn-outline" (click)="clearDates()">All Dates</button>
-    <button type="button" class="btn-outline" (click)="print()">Print</button>
-  </div>
-</div>
 
-<div class="ui-card table-card table-wrap">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Booking No</th>
-        <th>Customer</th>
-        <th>Product</th>
-        <th>Delivery Date</th>
-        <th>Pending</th>
-        <th>Payment</th>
-        <th>Status</th>
-        <th class="text-end no-print">Action</th>
-      </tr>
-    </thead>
-    <tbody>
-      @if (loading) {
-        <tr><td colspan="8" class="empty-row">Loading...</td></tr>
-      } @else if (!rows.length) {
-        <tr><td colspan="8" class="empty-row">No deliveries for this date</td></tr>
-      }
-      @for (r of rows; track r.bookingID) {
+    <div class="report-toolbar no-print">
+      <div class="date-pair-row">
+        <app-custom-datepicker label="From:" [(ngModel)]="fromDate" (dateChange)="load()"></app-custom-datepicker>
+        <app-custom-datepicker label="To:" [(ngModel)]="toDate" (dateChange)="load()"></app-custom-datepicker>
+      </div>
+      <div class="toolbar-btns">
+        <button type="button" class="btn-primary btn-tb" (click)="load()" [disabled]="loading">
+          <i class="bi bi-arrow-clockwise" [class.spin]="loading"></i> Refresh
+        </button>
+        <button type="button" class="btn-outline btn-tb" [class.active-btn]="fromDate === toDate && !!fromDate" (click)="setToday()">Today</button>
+        <button type="button" class="btn-outline btn-tb" [class.active-btn]="!fromDate && !toDate" (click)="clearDates()">All Dates</button>
+        <button type="button" class="btn-outline btn-tb" (click)="print()"><i class="bi bi-printer"></i> Print</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 Metric KPI Cards -->
+  <div class="kpi-grid no-print">
+    <div class="kpi-card ui-card" [class.active-kpi]="statusFilter === 'all'" (click)="setStatusFilter('all')">
+      <div class="kpi-icon navy"><i class="bi bi-box-seam"></i></div>
+      <div class="kpi-body">
+        <span>Total Scheduled</span>
+        <h3>{{ rows.length }}</h3>
+        <em class="sub">Selected date range</em>
+      </div>
+    </div>
+
+    <div class="kpi-card ui-card pending" [class.active-kpi]="statusFilter === 'pending'" (click)="setStatusFilter('pending')">
+      <div class="kpi-icon amber"><i class="bi bi-hourglass-split"></i></div>
+      <div class="kpi-body">
+        <span>Pending Delivery</span>
+        <h3>{{ pendingCount }}</h3>
+        <em class="sub warn">Awaiting dispatch</em>
+      </div>
+    </div>
+
+    <div class="kpi-card ui-card delivered" [class.active-kpi]="statusFilter === 'delivered'" (click)="setStatusFilter('delivered')">
+      <div class="kpi-icon emerald"><i class="bi bi-check2-circle"></i></div>
+      <div class="kpi-body">
+        <span>Delivered</span>
+        <h3>{{ deliveredCount }}</h3>
+        <em class="sub positive">Dispatched orders</em>
+      </div>
+    </div>
+
+    <div class="kpi-card ui-card gold-card">
+      <div class="kpi-icon gold"><i class="bi bi-currency-rupee"></i></div>
+      <div class="kpi-body">
+        <span>Pending Collection</span>
+        <h3>{{ pendingCollectionTotal | currency:'INR':'symbol':'1.0-0' }}</h3>
+        <em class="sub accent">Due at delivery</em>
+      </div>
+    </div>
+  </div>
+
+  <!-- Desktop Table -->
+  <div class="ui-card table-card table-wrap desktop-table">
+    <table class="data-table">
+      <thead>
         <tr>
-          <td><strong>{{ r.bookingNo }}</strong></td>
-          <td>{{ r.customerName }}</td>
-          <td class="product-cell" (click)="openProductDetails(r)">
-            <div class="product-codes-wrapper" title="Click to view booked product details">
-              @for (code of getProductCodesList(r.productCode).slice(0, 1); track $index) {
-                <span class="code-chip"><i class="bi bi-upc-scan"></i> {{ code }}</span>
-              }
-              @if (getProductCodesList(r.productCode).length > 1) {
-                <span class="code-chip-more"><i class="bi bi-chevron-down"></i> +{{ getProductCodesList(r.productCode).length - 1 }} More</span>
-              }
-              @if (!r.productCode) {
-                <span class="code-chip"><i class="bi bi-box-seam"></i> View Details</span>
-              }
-            </div>
-            @if (r.productName) {
-              <div class="product-sub-name">{{ formatProductNames(r.productName) }}</div>
-            }
-          </td>
-          <td>
-            {{ r.deliveryDate | date:'dd-MM-yyyy' }}
-            @if (r.deliverySession) {
-              <span class="session-badge" [class.day]="r.deliverySession === 'Day'" [class.night]="r.deliverySession === 'Night'">
-                {{ r.deliverySession === 'Day' ? '☀️ Day' : '🌙 Night' }}
-              </span>
-            }
-          </td>
-          <td>{{ r.pendingAmount | currency:'INR' }}</td>
-          <td>{{ r.paymentStatus }}</td>
-          <td><span class="status-badge" [class]="statusClass(r.deliveryStatus)">{{ r.deliveryStatus }}</span></td>
-          <td class="text-end no-print">
-            @if (canDeliver(r)) {
-              <button type="button" class="btn-flow delivery" (click)="openDelivery(r); $event.stopPropagation()">
-                <i class="bi bi-truck"></i> Deliver
-              </button>
-            } @else {
-              <span class="status-done"><i class="bi bi-check-lg"></i> Delivered</span>
-            }
-          </td>
+          <th>Booking No</th>
+          <th>Customer</th>
+          <th>Product</th>
+          <th>Delivery Date</th>
+          <th>Pending</th>
+          <th>Payment</th>
+          <th>Status</th>
+          <th class="text-end no-print">Action</th>
         </tr>
-      }
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        @if (loading) {
+          <tr><td colspan="8" class="empty-row">Loading...</td></tr>
+        } @else if (!filteredRows.length) {
+          <tr><td colspan="8" class="empty-row">No deliveries found for this selection</td></tr>
+        }
+        @for (r of filteredRows; track r.bookingID) {
+          <tr>
+            <td><strong>{{ r.bookingNo }}</strong></td>
+            <td>{{ r.customerName }}</td>
+            <td class="product-cell" (click)="openProductDetails(r)">
+              <div class="product-codes-wrapper" title="Click to view booked product details">
+                @for (code of getProductCodesList(r.productCode).slice(0, 1); track $index) {
+                  <span class="code-chip"><i class="bi bi-upc-scan"></i> {{ code }}</span>
+                }
+                @if (getProductCodesList(r.productCode).length > 1) {
+                  <span class="code-chip-more"><i class="bi bi-chevron-down"></i> +{{ getProductCodesList(r.productCode).length - 1 }} More</span>
+                }
+                @if (!r.productCode) {
+                  <span class="code-chip"><i class="bi bi-box-seam"></i> View Details</span>
+                }
+              </div>
+              @if (r.productName) {
+                <div class="product-sub-name">{{ formatProductNames(r.productName) }}</div>
+              }
+            </td>
+            <td>
+              {{ r.deliveryDate | date:'dd-MM-yyyy' }}
+              @if (r.deliverySession) {
+                <span class="session-badge" [class.day]="r.deliverySession === 'Day'" [class.night]="r.deliverySession === 'Night'">
+                  {{ r.deliverySession === 'Day' ? '☀️ Day' : '🌙 Night' }}
+                </span>
+              }
+            </td>
+            <td>{{ r.pendingAmount | currency:'INR' }}</td>
+            <td>{{ r.paymentStatus }}</td>
+            <td><span class="status-badge" [class]="statusClass(r.deliveryStatus)">{{ r.deliveryStatus }}</span></td>
+            <td class="text-end no-print">
+              @if (canDeliver(r)) {
+                <button type="button" class="btn-flow delivery" (click)="openDelivery(r); $event.stopPropagation()">
+                  <i class="bi bi-truck"></i> Deliver
+                </button>
+              } @else {
+                <span class="status-done"><i class="bi bi-check-lg"></i> Delivered</span>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Mobile Cards List -->
+  <div class="mobile-list no-print">
+    @if (loading) {
+      <div class="ui-card empty-card">Loading...</div>
+    } @else if (!filteredRows.length) {
+      <div class="ui-card empty-card">
+        <i class="bi bi-truck"></i>
+        <p>No deliveries found for this selection</p>
+      </div>
+    }
+    @for (r of filteredRows; track r.bookingID) {
+      <div class="ui-card delivery-card" [class.pending]="canDeliver(r)">
+        <div class="card-head">
+          <strong class="code-badge">{{ r.bookingNo }}</strong>
+          <span class="status-badge" [class]="statusClass(r.deliveryStatus)">{{ r.deliveryStatus }}</span>
+        </div>
+        <p class="card-customer">{{ r.customerName }}</p>
+        <div class="card-product" (click)="openProductDetails(r)">
+          <span class="code-chip"><i class="bi bi-upc-scan"></i> {{ getProductCodesList(r.productCode)[0] || 'View Items' }}</span>
+          <small class="product-sub-name d-block">{{ formatProductNames(r.productName) }}</small>
+        </div>
+        <div class="card-grid">
+          <div><span>Delivery</span><strong>{{ r.deliveryDate | date:'dd-MM-yyyy' }}</strong></div>
+          <div><span>Pending</span><strong>{{ r.pendingAmount | currency:'INR':'symbol':'1.0-0' }}</strong></div>
+          <div><span>Payment</span><strong>{{ r.paymentStatus }}</strong></div>
+        </div>
+        <div class="card-actions">
+          <button type="button" class="btn-outline btn-sm-card" (click)="openProductDetails(r)">
+            <i class="bi bi-box-seam"></i> Items
+          </button>
+          @if (canDeliver(r)) {
+            <button type="button" class="btn-flow delivery" (click)="openDelivery(r)">
+              <i class="bi bi-truck"></i> Process Delivery
+            </button>
+          } @else {
+            <span class="status-done"><i class="bi bi-check-lg"></i> Delivered</span>
+          }
+        </div>
+      </div>
+    }
+  </div>
 </div>
 
 <!-- Process Delivery Payment Modal Popup -->

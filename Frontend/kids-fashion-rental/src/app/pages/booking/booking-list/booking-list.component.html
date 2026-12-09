@@ -1,7 +1,8 @@
-<div class="page-header flex-between">
+<div class="page-header flex-between anim-fade-in">
   <div>
+    <span class="eyebrow-chip"><i class="bi bi-journal-text"></i> RENTAL OPERATIONS</span>
     <h2>Booking List</h2>
-    <p class="breadcrumb">Manage bookings · delivery & return payments</p>
+    <p class="breadcrumb"><a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a> / BOOKING / <strong>Booking List</strong></p>
   </div>
   <a routerLink="/booking/add" class="btn-primary"><i class="bi bi-plus-lg"></i> Add Booking</a>
 </div>
@@ -26,9 +27,34 @@
     <option>Late Returned</option>
     <option>Completed</option>
   </select>
+  <select class="staff-select" [(ngModel)]="selectedStaffId" title="Filter by Booked By Staff">
+    <option [ngValue]="null">Booked By: All Staff ({{ allBookings.length }})</option>
+    @for (s of staffSummary; track s.userID) {
+      <option [ngValue]="s.userID">{{ s.name }} ({{ s.count }})</option>
+    }
+  </select>
   <button type="button" class="btn-primary" (click)="load()"><i class="bi bi-funnel"></i> Filter</button>
   <button type="button" class="btn-outline" (click)="clearDates()" title="Show All Dates">All Dates</button>
 </div>
+
+@if (staffSummary.length) {
+  <div class="ui-card staff-filter-bar">
+    <span class="sf-label"><i class="bi bi-people-fill"></i> Booked By (Staff):</span>
+    <div class="sf-chips">
+      <button type="button" class="sf-chip" [class.active]="selectedStaffId === null" (click)="selectedStaffId = null">
+        <span>All Staff</span>
+        <span class="sf-count">{{ allBookings.length }}</span>
+      </button>
+      @for (s of staffSummary; track s.userID) {
+        <button type="button" class="sf-chip" [class.active]="selectedStaffId === s.userID" (click)="toggleStaff(s.userID)">
+          <i class="bi bi-person-badge"></i>
+          <span>{{ s.name }}</span>
+          <span class="sf-count">{{ s.count }}</span>
+        </button>
+      }
+    </div>
+  </div>
+}
 
 <!-- Desktop table -->
 <div class="ui-card table-card table-wrap desktop-only">
@@ -38,6 +64,7 @@
         <th>Booking No</th>
         <th>Product Code</th>
         <th>Customer</th>
+        <th>Booked By</th>
         <th>Booking Date</th>
         <th>Delivery</th>
         <th>Return</th>
@@ -53,9 +80,9 @@
     </thead>
     <tbody>
       @if (loading) {
-        <tr><td colspan="14" class="empty-row">Loading...</td></tr>
+        <tr><td colspan="15" class="empty-row">Loading...</td></tr>
       } @else if (!bookings.length) {
-        <tr><td colspan="14" class="empty-row">No bookings found</td></tr>
+        <tr><td colspan="15" class="empty-row">No bookings found</td></tr>
       }
       @for (b of bookings; track b.bookingID) {
         <tr>
@@ -77,6 +104,13 @@
             }
           </td>
           <td>{{ b.customerName }}</td>
+          <td>
+            @if (b.bookedByName) {
+              <span class="staff-chip"><i class="bi bi-person-badge"></i> {{ b.bookedByName }}</span>
+            } @else {
+              <span class="text-muted">—</span>
+            }
+          </td>
           <td>{{ b.bookingDate | date:'dd-MM-yyyy' }}</td>
           <td>
             {{ b.deliveryDate | date:'dd-MM-yyyy' }}
@@ -126,7 +160,7 @@
     @if (bookings.length) {
       <tfoot>
         <tr class="table-footer">
-          <td colspan="6"><strong>Page Totals</strong></td>
+          <td colspan="7"><strong>Page Totals</strong></td>
           <td class="money"><strong>{{ footerTotals.rent | currency:'INR' }}</strong></td>
           <td class="money"><strong>{{ footerTotals.deposit | currency:'INR' }}</strong></td>
           <td class="money"><strong>{{ footerTotals.total | currency:'INR' }}</strong></td>
@@ -147,7 +181,7 @@
         <strong>{{ b.bookingNo }}</strong>
         <span class="status-badge" [class]="statusClass(b.bookingStatus)">{{ b.bookingStatus }}</span>
       </div>
-      <p>{{ b.customerName }}</p>
+      <p>{{ b.customerName }} @if (b.bookedByName) { <span class="m-booked-by">· <i class="bi bi-person-badge"></i> {{ b.bookedByName }}</span> }</p>
       <div class="card-dates">
         <div class="date-item">
           <small>Booking Date</small>
@@ -317,6 +351,12 @@
       <label>Problem notes (stain, tear, missing button…)</label>
       <textarea [(ngModel)]="returnNotes" rows="2" placeholder="Describe product issue"></textarea>
 
+      <app-damage-pic-uploader
+        [images]="damageImages"
+        (imagesChange)="damageImages = $event"
+        title="Damage Photos (Optional)">
+      </app-damage-pic-uploader>
+
       <label>Refund amount (adjust +/−)</label>
       <div class="amount-adj">
         <button type="button" class="adj-btn" (click)="adjustRefund(-100)">−</button>
@@ -432,6 +472,14 @@
         } @else {
           <p class="empty-modal-items">No product items found for this booking.</p>
         }
+
+        <app-damage-pic-uploader
+          [bookingId]="activeBooking.bookingID"
+          [images]="activeBookingDamageImages"
+          [autoSave]="true"
+          (imagesChange)="onBookingDamageImagesChange($event)"
+          title="Damage Photos">
+        </app-damage-pic-uploader>
       </div>
 
       <div class="modal-footer">

@@ -1,104 +1,146 @@
-<div class="page-header flex-between">
-  <div><h2>Company Master</h2><p class="breadcrumb">Super Admin · multi-company setup</p></div>
-  @if (auth.canCreateMenu('company')) {
-    <button type="button" class="btn-primary" (click)="openAdd()"><i class="bi bi-building-add"></i> Add Company</button>
-  }
-</div>
+<div class="platform-page">
+  <div class="page-header flex-between anim-fade-in">
+    <div>
+      <span class="eyebrow-chip"><i class="bi bi-building"></i> PLATFORM ADMINISTRATION</span>
+      <h2>Company Master</h2>
+      <p class="breadcrumb"><a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a> / PLATFORM / <strong>Company Master</strong></p>
+    </div>
+    @if (auth.canCreateMenu('company')) {
+      <button type="button" class="btn-primary" (click)="openAdd()"><i class="bi bi-building-add"></i> Add Company</button>
+    }
+  </div>
 
-<div class="ui-card login-help">
-  <h4><i class="bi bi-box-arrow-in-right"></i> Login model</h4>
-  <p>Each user has one <strong>User ID</strong>. On login the system reads <strong>Role, Company, Branch</strong> from the user record — no extra selection step.</p>
-  <p class="note">Super Admin: <code>superadmin</code> · Company Admin: <code>admin_kidswalla</code> · Branch Admin: <code>b1_nikol</code> · Staff: <code>staff_nikol1</code> (password <code>123</code>).</p>
-</div>
+  @if (message) { <div class="alert-success">{{ message }}</div> }
+  @if (error && !showModal) { <div class="alert-error">{{ error }}</div> }
 
-@if (message) { <div class="alert-success">{{ message }}</div> }
-@if (error && !showModal) { <div class="alert-error">{{ error }}</div> }
-
-<div class="ui-card table-card table-wrap">
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th style="width: 50px;">Logo</th>
-        <th>Name</th>
-        <th>Code</th>
-        <th>Mobile</th>
-        <th>Email</th>
-        <th>GST</th>
-        <th class="text-end">Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      @if (!rows.length) {
+  <!-- Desktop Table -->
+  <div class="ui-card table-card table-wrap desktop-only">
+    <table class="data-table">
+      <thead>
         <tr>
-          <td colspan="7" class="empty-row text-center py-4 text-muted">
-            <i class="bi bi-building fs-3 d-block mb-1"></i> No companies found in system. Click 'Add Company' to create a new company.
-          </td>
+          <th style="width: 56px;">Logo</th>
+          <th>Name</th>
+          <th>Code</th>
+          <th>Mobile</th>
+          <th>Email</th>
+          <th>GST</th>
+          <th class="text-end">Actions</th>
         </tr>
-      }
-      @for (c of rows; track c.companyID) {
-        <tr class="row-hover">
-          <td>
+      </thead>
+      <tbody>
+        @if (!rows.length) {
+          <tr>
+            <td colspan="7" class="empty-row text-center py-4 text-muted">
+              <i class="bi bi-building fs-3 d-block mb-1"></i> No companies found. Click 'Add Company' to create one.
+            </td>
+          </tr>
+        }
+        @for (c of rows; track c.companyID) {
+          <tr class="row-hover">
+            <td>
+              @if (c.logoImage || c.LogoImage) {
+                <img [src]="imageUrl(c.logoImage || c.LogoImage)" alt="Logo" class="company-logo-thumb" />
+              } @else {
+                <span class="company-logo-ph"><i class="bi bi-building"></i></span>
+              }
+            </td>
+            <td><strong>{{ c.companyName }}</strong></td>
+            <td><span class="code-badge">{{ c.companyCode || '—' }}</span></td>
+            <td>{{ c.mobileNo || '—' }}</td>
+            <td>{{ c.email || '—' }}</td>
+            <td>{{ c.gstNo || '—' }}</td>
+            <td class="text-end">
+              <div class="row-actions">
+                @if (auth.canUpdateMenu('company')) {
+                  <button type="button" class="btn-act edit" (click)="openEdit(c)"><i class="bi bi-pencil-square"></i> Edit</button>
+                }
+                @if (auth.canDeleteMenu('company')) {
+                  <button type="button" class="btn-act danger" (click)="deleteCompany(c)"><i class="bi bi-trash"></i> Delete</button>
+                }
+              </div>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Mobile Cards -->
+  <div class="mobile-only mobile-cards">
+    @for (c of rows; track c.companyID) {
+      <div class="ui-card m-card">
+        <div class="mc-top">
+          <div class="mc-id-row">
             @if (c.logoImage || c.LogoImage) {
               <img [src]="imageUrl(c.logoImage || c.LogoImage)" alt="Logo" class="company-logo-thumb" />
             } @else {
               <span class="company-logo-ph"><i class="bi bi-building"></i></span>
             }
-          </td>
-          <td><strong>{{ c.companyName }}</strong></td>
-          <td>{{ c.companyCode }}</td>
-          <td>{{ c.mobileNo }}</td>
-          <td>{{ c.email }}</td>
-          <td>{{ c.gstNo }}</td>
-          <td class="text-end">
-            @if (auth.canUpdateMenu('company')) {
-              <button type="button" class="btn-sm" (click)="openEdit(c)"><i class="bi bi-pencil"></i> Edit</button>
-            }
-            @if (auth.canDeleteMenu('company')) {
-              <button type="button" class="btn-sm danger ms-1" (click)="deleteCompany(c)"><i class="bi bi-trash"></i> Delete</button>
-            }
-          </td>
-        </tr>
-      }
-    </tbody>
-  </table>
+            <div>
+              <strong>{{ c.companyName }}</strong>
+              <small>{{ c.companyCode || 'No code' }} @if (c.gstNo) { · GST: {{ c.gstNo }} }</small>
+            </div>
+          </div>
+        </div>
+        <div class="mc-meta">
+          @if (c.mobileNo) { <span><i class="bi bi-telephone"></i> {{ c.mobileNo }}</span> }
+          @if (c.email) { <span><i class="bi bi-envelope"></i> {{ c.email }}</span> }
+        </div>
+        <div class="mc-actions">
+          @if (auth.canUpdateMenu('company')) {
+            <button type="button" class="btn-act edit" (click)="openEdit(c)"><i class="bi bi-pencil-square"></i> Edit</button>
+          }
+          @if (auth.canDeleteMenu('company')) {
+            <button type="button" class="btn-act danger" (click)="deleteCompany(c)"><i class="bi bi-trash"></i> Delete</button>
+          }
+        </div>
+      </div>
+    }
+  </div>
 </div>
+
 @if (showModal) {
   <div class="app-modal-backdrop" (click)="showModal=false">
     <div class="app-modal-panel ui-card modal-company-form" (click)="$event.stopPropagation()">
-      <h3><i class="bi bi-building"></i> {{ form.companyID ? 'Edit' : 'Add' }} Company</h3>
-      
-      <!-- Company Logo Upload Section -->
-      <div class="logo-upload-section">
-        <label>Company Logo</label>
-        <div class="logo-preview-row">
-          @if (form.logoImage) {
-            <img [src]="imageUrl(form.logoImage)" alt="Logo Preview" class="company-logo-preview" />
-          } @else {
-            <div class="company-logo-preview ph"><i class="bi bi-image"></i><span>No Logo</span></div>
-          }
-          <div class="logo-upload-controls">
-            <label class="btn-outline btn-sm upload-btn">
-              <i class="bi bi-upload"></i> {{ form.logoImage ? 'Change Logo' : 'Upload Logo' }}
-              <input type="file" accept="image/*" (change)="onLogoSelected($event)" style="display: none;" />
-            </label>
-            @if (form.logoImage) {
-              <button type="button" class="btn-sm danger" (click)="form.logoImage=''">Remove</button>
-            }
-          </div>
-        </div>
+      <div class="mm-head">
+        <h3><i class="bi bi-building"></i> {{ form.companyID ? 'Edit' : 'Add' }} Company</h3>
+        <button type="button" class="mm-close" (click)="showModal=false" aria-label="Close"><i class="bi bi-x-lg"></i></button>
       </div>
 
-      <div class="form-grid">
-        <div><label>Company Name *</label><input [(ngModel)]="form.companyName" placeholder="e.g. Kids Walla" /></div>
-        <div><label>Code</label><input [(ngModel)]="form.companyCode" placeholder="e.g. KWN" /></div>
-        <div><label>Business Type</label><input [(ngModel)]="form.businessType" placeholder="e.g. Rental Wear" /></div>
-        <div><label>Mobile</label><input [(ngModel)]="form.mobileNo" placeholder="Phone / Mobile No" /></div>
-        <div><label>Email</label><input [(ngModel)]="form.email" placeholder="email@domain.com" /></div>
-        <div><label>GST No</label><input [(ngModel)]="form.gstNo" placeholder="GSTIN Number" /></div>
-        <div class="full"><label>Address</label><textarea [(ngModel)]="form.address" rows="2" placeholder="Full shop/company address"></textarea></div>
+      <div class="mm-body">
+        <div class="logo-upload-section">
+          <label>Company Logo</label>
+          <div class="logo-preview-row">
+            @if (form.logoImage) {
+              <img [src]="imageUrl(form.logoImage)" alt="Logo Preview" class="company-logo-preview" />
+            } @else {
+              <div class="company-logo-preview ph"><i class="bi bi-image"></i><span>No Logo</span></div>
+            }
+            <div class="logo-upload-controls">
+              <label class="btn-outline btn-sm upload-btn">
+                <i class="bi bi-upload"></i> {{ form.logoImage ? 'Change Logo' : 'Upload Logo' }}
+                <input type="file" accept="image/*" (change)="onLogoSelected($event)" style="display: none;" />
+              </label>
+              @if (form.logoImage) {
+                <button type="button" class="btn-act danger" (click)="form.logoImage=''">Remove</button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div><label>Company Name *</label><input [(ngModel)]="form.companyName" placeholder="e.g. Kids Walla" /></div>
+          <div><label>Code</label><input [(ngModel)]="form.companyCode" placeholder="e.g. KWN" /></div>
+          <div><label>Business Type</label><input [(ngModel)]="form.businessType" placeholder="e.g. Rental Wear" /></div>
+          <div><label>Mobile</label><input [(ngModel)]="form.mobileNo" placeholder="Phone / Mobile No" /></div>
+          <div><label>Email</label><input [(ngModel)]="form.email" placeholder="email@domain.com" /></div>
+          <div><label>GST No</label><input [(ngModel)]="form.gstNo" placeholder="GSTIN Number" /></div>
+          <div class="full"><label>Address</label><textarea [(ngModel)]="form.address" rows="2" placeholder="Full shop/company address"></textarea></div>
+        </div>
+        @if (error) { <div class="alert-error modal-error">{{ error }}</div> }
       </div>
-      @if (error) { <div class="alert-error modal-error">{{ error }}</div> }
-      <div class="modal-actions">
+
+      <div class="mm-footer">
         <button type="button" class="btn-outline" (click)="showModal=false">Cancel</button>
         <button type="button" class="btn-primary" (click)="save()" [disabled]="saving">Save Company</button>
       </div>

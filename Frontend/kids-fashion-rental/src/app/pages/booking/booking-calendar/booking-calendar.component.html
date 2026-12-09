@@ -1,0 +1,523 @@
+<div class="calendar-page">
+  @if (!selectedDateKey) {
+    <!-- ========================================== -->
+    <!-- MODE 1: MONTHLY RENTAL OPERATIONS CALENDAR -->
+    <!-- ========================================== -->
+    <div class="page-header flex-between anim-fade-in">
+      <div>
+        <span class="eyebrow-chip"><i class="bi bi-calendar3"></i> DELIVERY & RETURN SCHEDULE</span>
+        <h2>Rental Operations Calendar</h2>
+        <p class="breadcrumb"><a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a> / BOOKING / <strong>Rental Calendar</strong></p>
+      </div>
+      <div class="header-actions">
+        <a routerLink="/booking/add" class="btn-primary"><i class="bi bi-plus-lg"></i> Add Booking</a>
+      </div>
+    </div>
+
+    <!-- Month Switcher & Summary Bar -->
+    <div class="ui-card cal-toolbar">
+      <div class="cal-nav">
+        <button type="button" class="nav-btn" (click)="prevMonth()" aria-label="Previous Month">
+          <i class="bi bi-chevron-left"></i>
+        </button>
+        <h3 class="month-heading">{{ monthTitle }}</h3>
+        <button type="button" class="nav-btn" (click)="nextMonth()" aria-label="Next Month">
+          <i class="bi bi-chevron-right"></i>
+        </button>
+        <button type="button" class="btn-outline btn-sm" (click)="goToday()">Today</button>
+      </div>
+
+      <div class="cal-summary-pills">
+        <span class="sum-pill del"><i class="bi bi-truck"></i> Deliveries: <strong>{{ monthTotalDeliveries }}</strong></span>
+        <span class="sum-pill ret"><i class="bi bi-arrow-return-left"></i> Returns: <strong>{{ monthTotalReturns }}</strong></span>
+        <span class="sum-pill days"><i class="bi bi-calendar-event"></i> Busy Days: <strong>{{ monthActiveDays }}</strong></span>
+        <button type="button" class="btn-outline btn-sm" (click)="loadBookings()" [disabled]="loading">
+          <i class="bi bi-arrow-clockwise" [class.spin]="loading"></i> Refresh
+        </button>
+      </div>
+    </div>
+
+    <!-- Desktop / Tablet 7-Column Calendar Grid -->
+    <div class="ui-card cal-grid-card desktop-cal">
+      <div class="cal-weekdays">
+        @for (w of weekDays; track w) {
+          <div class="wd-cell">{{ w }}</div>
+        }
+      </div>
+
+      <div class="cal-cells">
+        @for (c of calendarCells; track c.dateKey) {
+          <button
+            type="button"
+            class="day-box"
+            [class.out-month]="!c.inCurrentMonth"
+            [class.is-today]="c.isToday"
+            [class.has-activity]="c.deliveryCount > 0 || c.returnCount > 0"
+            (click)="openDay(c.dateKey)"
+            [title]="'View all bookings for ' + c.dateKey"
+          >
+            <div class="db-top">
+              <span class="db-date">{{ c.dayNumber }}</span>
+              <span class="db-day">{{ c.dayShort }}</span>
+            </div>
+
+            <div class="db-counts">
+              <span class="cnt-pill delivery" [class.zero]="c.deliveryCount === 0">
+                <i class="bi bi-truck"></i>
+                <span>Delivery</span>
+                <strong>{{ c.deliveryCount }}</strong>
+              </span>
+              <span class="cnt-pill return" [class.zero]="c.returnCount === 0">
+                <i class="bi bi-arrow-return-left"></i>
+                <span>Return</span>
+                <strong>{{ c.returnCount }}</strong>
+              </span>
+            </div>
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- Mobile Responsive Day Boxes -->
+    <div class="mobile-cal">
+      <div class="mobile-cal-filter">
+        <label class="m-toggle">
+          <input type="checkbox" [(ngModel)]="mobileActiveOnly" />
+          <span>Show only days with Delivery / Return</span>
+        </label>
+      </div>
+
+      <div class="mobile-days-grid">
+        @for (c of currentMonthDays; track c.dateKey) {
+          <button
+            type="button"
+            class="m-day-box ui-card"
+            [class.is-today]="c.isToday"
+            [class.has-activity]="c.deliveryCount > 0 || c.returnCount > 0"
+            (click)="openDay(c.dateKey)"
+          >
+            <div class="mdb-head">
+              <div>
+                <strong>{{ c.dayNumber }} {{ monthTitle.split(' ')[0] }}</strong>
+                <small>{{ c.dayLong }}</small>
+              </div>
+              <i class="bi bi-chevron-right arrow-ico"></i>
+            </div>
+
+            <div class="mdb-stats">
+              <div class="mdb-stat del">
+                <span><i class="bi bi-truck"></i> Delivery</span>
+                <strong>{{ c.deliveryCount }}</strong>
+              </div>
+              <div class="mdb-stat ret">
+                <span><i class="bi bi-arrow-return-left"></i> Return</span>
+                <strong>{{ c.returnCount }}</strong>
+              </div>
+            </div>
+          </button>
+        }
+      </div>
+    </div>
+
+  } @else {
+    <!-- ========================================== -->
+    <!-- MODE 2: DAY BOOKINGS DETAIL PAGE           -->
+    <!-- ========================================== -->
+    <div class="page-header flex-between anim-fade-in">
+      <div>
+        <button type="button" class="btn-back-cal" (click)="backToCalendar()">
+          <i class="bi bi-arrow-left"></i> Back to Calendar
+        </button>
+        <h2>{{ selectedDateDisplay }}</h2>
+        <p class="breadcrumb"><a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a> / <a class="crumb-home" (click)="backToCalendar()">Rental Calendar</a> / <strong>{{ selectedDateKey }}</strong></p>
+      </div>
+
+      <div class="day-step-actions">
+        <button type="button" class="btn-outline btn-sm" (click)="stepSelectedDay(-1)" title="Previous Day">
+          <i class="bi bi-chevron-left"></i> Prev Day
+        </button>
+        <button type="button" class="btn-outline btn-sm" (click)="goToday()">Today</button>
+        <button type="button" class="btn-outline btn-sm" (click)="stepSelectedDay(1)" title="Next Day">
+          Next Day <i class="bi bi-chevron-right"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- 4 Day Summary KPIs -->
+    <div class="kpi-strip">
+      <div class="kpi-card total">
+        <div class="kpi-icon"><i class="bi bi-journal-check"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-lbl">All Day Bookings</span>
+          <strong class="kpi-val">{{ dayAllUniqueBookings.length }}</strong>
+          <small class="kpi-sub">Delivery &amp; return scheduled</small>
+        </div>
+      </div>
+
+      <div class="kpi-card delivery">
+        <div class="kpi-icon"><i class="bi bi-truck"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-lbl">Total Delivery</span>
+          <strong class="kpi-val">{{ dayDeliveryBookings.length }}</strong>
+          <small class="kpi-sub">Scheduled out on this date</small>
+        </div>
+      </div>
+
+      <div class="kpi-card return">
+        <div class="kpi-icon"><i class="bi bi-arrow-return-left"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-lbl">Total Return</span>
+          <strong class="kpi-val">{{ dayReturnBookings.length }}</strong>
+          <small class="kpi-sub">Due back on this date</small>
+        </div>
+      </div>
+
+      <div class="kpi-card rent">
+        <div class="kpi-icon"><i class="bi bi-currency-rupee"></i></div>
+        <div class="kpi-info">
+          <span class="kpi-lbl">Day Rent Value</span>
+          <strong class="kpi-val">{{ dayTotalRent | currency:'INR':'symbol':'1.0-0' }}</strong>
+          <small class="kpi-sub">Across displayed bookings</small>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filter Tabs & Bookings List -->
+    <div class="ui-card day-list-card">
+      <div class="dl-head">
+        <div class="dl-tabs">
+          <button type="button" class="dl-tab" [class.active]="dayFilterTab === 'all'" (click)="dayFilterTab = 'all'">
+            All ({{ dayAllUniqueBookings.length }})
+          </button>
+          <button type="button" class="dl-tab" [class.active]="dayFilterTab === 'delivery'" (click)="dayFilterTab = 'delivery'">
+            <i class="bi bi-truck"></i> Delivery ({{ dayDeliveryBookings.length }})
+          </button>
+          <button type="button" class="dl-tab" [class.active]="dayFilterTab === 'return'" (click)="dayFilterTab = 'return'">
+            <i class="bi bi-arrow-return-left"></i> Return ({{ dayReturnBookings.length }})
+          </button>
+          <button type="button" class="dl-tab" [class.active]="dayFilterTab === 'booked'" (click)="dayFilterTab = 'booked'">
+            <i class="bi bi-plus-circle"></i> Booked Today ({{ dayBookedOnDate.length }})
+          </button>
+        </div>
+      </div>
+
+      <div class="dl-body">
+        @if (loading) {
+          <div class="empty-box"><div class="spinner-ring"></div><p>Loading bookings...</p></div>
+        } @else if (!displayedDayBookings.length) {
+          <div class="empty-box">
+            <i class="bi bi-calendar2-check"></i>
+            <h4>No Bookings Found</h4>
+            <p>There are no bookings matching this filter on {{ selectedDateDisplay }}.</p>
+          </div>
+        } @else {
+          <!-- Desktop Table -->
+          <div class="table-responsive desktop-only">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Bill No</th>
+                  <th>Schedule</th>
+                  <th>Customer</th>
+                  <th>Booked By</th>
+                  <th>Products</th>
+                  <th>Delivery</th>
+                  <th>Return</th>
+                  <th class="text-end">Total</th>
+                  <th class="text-end">Due</th>
+                  <th>Status</th>
+                  <th class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (b of displayedDayBookings; track b.bookingID) {
+                  <tr>
+                    <td>
+                      <a [routerLink]="['/booking/bill-search']" [queryParams]="{ bill: b.bookingNo }" class="bill-link">
+                        #{{ b.bookingNo }}
+                      </a>
+                    </td>
+                    <td>
+                      <span class="act-badge" [class]="activityClass(b)">{{ activityLabel(b) }}</span>
+                    </td>
+                    <td><strong>{{ b.customerName }}</strong></td>
+                    <td>
+                      @if (b.bookedByName) {
+                        <span class="staff-pill"><i class="bi bi-person-badge"></i> {{ b.bookedByName }}</span>
+                      } @else {
+                        <span class="text-muted">—</span>
+                      }
+                    </td>
+                    <td>
+                      <div class="prod-col">
+                        <span class="sku">{{ b.productCode || 'Outfit' }}</span>
+                        @if (b.productName) { <small>{{ b.productName }}</small> }
+                      </div>
+                    </td>
+                    <td>
+                      {{ b.deliveryDate | date:'dd-MM-yyyy' }}
+                      @if (b.deliverySession) {
+                        <span class="session-badge" [class.day]="b.deliverySession === 'Day'" [class.night]="b.deliverySession === 'Night'">
+                          {{ b.deliverySession }}
+                        </span>
+                      }
+                    </td>
+                    <td>
+                      {{ b.returnDate | date:'dd-MM-yyyy' }}
+                      @if (b.returnSession) {
+                        <span class="session-badge" [class.day]="b.returnSession === 'Day'" [class.night]="b.returnSession === 'Night'">
+                          {{ b.returnSession }}
+                        </span>
+                      }
+                    </td>
+                    <td class="text-end font-monospace fw-bold">{{ b.totalAmount | currency:'INR':'symbol':'1.0-0' }}</td>
+                    <td class="text-end font-monospace" [class.text-danger]="b.remainingAmount > 0">{{ b.remainingAmount | currency:'INR':'symbol':'1.0-0' }}</td>
+                    <td><span class="status-badge" [class]="statusClass(b.bookingStatus)">{{ b.bookingStatus }}</span></td>
+                    <td class="text-end">
+                      <div class="row-actions">
+                        @if (canDeliver(b)) {
+                          <button type="button" class="btn-act deliver" (click)="openDelivery(b)" title="Confirm Delivery">
+                            <i class="bi bi-truck"></i> Delivery
+                          </button>
+                        }
+                        @if (canReturn(b)) {
+                          <button type="button" class="btn-act return" (click)="openReturn(b)" title="Confirm Return">
+                            <i class="bi bi-arrow-return-left"></i> Return
+                          </button>
+                        }
+                        <a [routerLink]="['/booking/bill-search']" [queryParams]="{ bill: b.bookingNo }" class="btn-act gold" title="Open Full Bill">
+                          <i class="bi bi-receipt-cutoff"></i> Bill
+                        </a>
+                        <a [routerLink]="['/invoice', b.bookingID]" class="btn-act" title="Print Invoice">
+                          <i class="bi bi-printer"></i>
+                        </a>
+                        <a [routerLink]="['/booking/edit', b.bookingID]" class="btn-act" title="Edit Booking">
+                          <i class="bi bi-pencil-square"></i>
+                        </a>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Mobile Cards -->
+          <div class="mobile-only mobile-cards">
+            @for (b of displayedDayBookings; track b.bookingID) {
+              <div class="m-bk-card">
+                <div class="mb-top">
+                  <div class="mb-left">
+                    <a [routerLink]="['/booking/bill-search']" [queryParams]="{ bill: b.bookingNo }" class="bill-link">#{{ b.bookingNo }}</a>
+                    <span class="act-badge" [class]="activityClass(b)">{{ activityLabel(b) }}</span>
+                  </div>
+                  <span class="status-badge" [class]="statusClass(b.bookingStatus)">{{ b.bookingStatus }}</span>
+                </div>
+
+                <strong class="mb-cust">{{ b.customerName }}</strong>
+                <small class="mb-prod">{{ b.productCode }} {{ b.productName ? '· ' + b.productName : '' }}</small>
+
+                <div class="mb-grid">
+                  <div><span>Delivery</span><strong>{{ b.deliveryDate | date:'dd-MM-yyyy' }}</strong></div>
+                  <div><span>Return</span><strong>{{ b.returnDate | date:'dd-MM-yyyy' }}</strong></div>
+                  <div><span>Total</span><strong>{{ b.totalAmount | currency:'INR':'symbol':'1.0-0' }}</strong></div>
+                  <div><span>Due</span><strong [class.text-danger]="b.remainingAmount > 0">{{ b.remainingAmount | currency:'INR':'symbol':'1.0-0' }}</strong></div>
+                </div>
+
+                <div class="mb-actions">
+                  @if (canDeliver(b)) {
+                    <button type="button" class="btn-act deliver" (click)="openDelivery(b)">
+                      <i class="bi bi-truck"></i> Delivery
+                    </button>
+                  }
+                  @if (canReturn(b)) {
+                    <button type="button" class="btn-act return" (click)="openReturn(b)">
+                      <i class="bi bi-arrow-return-left"></i> Return
+                    </button>
+                  }
+                  <a [routerLink]="['/booking/bill-search']" [queryParams]="{ bill: b.bookingNo }" class="btn-act gold">
+                    <i class="bi bi-receipt-cutoff"></i> Bill
+                  </a>
+                  <a [routerLink]="['/invoice', b.bookingID]" class="btn-act"><i class="bi bi-printer"></i> Invoice</a>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Delivery Confirmation Modal -->
+  @if (deliveryOpen && activeBooking) {
+    <div class="app-modal-backdrop" (click)="closeFlowModal()">
+      <div class="app-modal-panel ui-card flow-modal" (click)="$event.stopPropagation()">
+        <div class="fm-head">
+          <div>
+            <h3><i class="bi bi-truck"></i> Confirm Delivery Payment</h3>
+            <p>#{{ activeBooking.bookingNo }} · {{ activeBooking.customerName }}</p>
+          </div>
+          <button type="button" class="fm-close" (click)="closeFlowModal()" [disabled]="flowSaving" aria-label="Close">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+
+        @if (activeBookingItems.length) {
+          <div class="delivery-items-list">
+            @for (item of activeBookingItems; track item.bookingDetailID || $index) {
+              <div class="delivery-item-card">
+                <div class="item-img-col">
+                  <img
+                    [src]="productImageUrl(item.productImage || item.ProductImage)"
+                    (error)="onProductImgError($event)"
+                    (click)="lightbox.open(productImageUrl(item.productImage || item.ProductImage), (item.productCode || item.ProductCode || '') + ' - ' + (item.productName || item.ProductName || ''), $event)"
+                    alt=""
+                    class="clickable-thumb"
+                    title="Click to view full size image"
+                  />
+                </div>
+                <div class="item-info-col">
+                  <div class="item-code-name">
+                    <strong class="code-badge">{{ item.productCode || item.ProductCode }}</strong>
+                    <span class="item-name">{{ item.productName || item.ProductName }}</span>
+                  </div>
+                  <div class="item-details-pills mt-1">
+                    @if (isPair(item)) {
+                      <span class="blazer-badge">Blazer: <b>{{ item.topSize || item.size || '-' }}</b></span>
+                      <span class="pant-badge">Pant: <b>{{ item.bottomSize || item.size || '-' }}</b></span>
+                    } @else {
+                      <span class="single-size-badge">Size: <b>{{ item.size || item.Size || '-' }}</b></span>
+                    }
+                    @if (item.color || item.Color) {
+                      <span class="color-badge">{{ item.color || item.Color }}</span>
+                    }
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <div class="flow-breakdown">
+          <div class="fb-row"><span>Remaining Rent</span><strong>{{ deliveryRentPart | currency:'INR' }}</strong></div>
+          <div class="fb-row"><span>+ Security Deposit</span><strong>{{ deliveryDepositPart | currency:'INR' }}</strong></div>
+          <div class="fb-row total"><span>Collect at Delivery</span><strong>{{ deliveryAmount | currency:'INR' }}</strong></div>
+        </div>
+
+        <label class="fm-lbl">Amount Collected (adjust +/−)</label>
+        <div class="amount-adj">
+          <button type="button" class="adj-btn" (click)="adjustDelivery(-100)">−</button>
+          <input type="number" [(ngModel)]="deliveryAmount" min="0" />
+          <button type="button" class="adj-btn" (click)="adjustDelivery(100)">+</button>
+        </div>
+
+        <label class="fm-lbl">Payment Mode</label>
+        <div class="mode-btns">
+          <button type="button" [class.active]="deliveryMode === 'Cash'" (click)="deliveryMode = 'Cash'"><i class="bi bi-cash-stack"></i> Cash</button>
+          <button type="button" [class.active]="deliveryMode === 'Online'" (click)="deliveryMode = 'Online'"><i class="bi bi-phone"></i> Online</button>
+        </div>
+
+        @if (deliveryMode === 'Online') {
+          <label class="fm-lbl">Transaction No.</label>
+          <input class="fm-input" [(ngModel)]="deliveryTxn" placeholder="UPI / bank reference no." />
+        }
+
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" (click)="closeFlowModal()" [disabled]="flowSaving">Cancel</button>
+          <button type="button" class="btn-primary" (click)="confirmDelivery()" [disabled]="flowSaving">
+            <i class="bi bi-check2-circle"></i>
+            {{ flowSaving ? 'Processing...' : 'Confirm Delivery' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Return Settlement Modal -->
+  @if (returnOpen && activeBooking) {
+    <div class="app-modal-backdrop" (click)="closeFlowModal()">
+      <div class="app-modal-panel return-modal ui-card" (click)="$event.stopPropagation()">
+        <div class="rm-header">
+          <div>
+            <h3><i class="bi bi-arrow-return-left"></i> Confirm Return & Settle Refund</h3>
+            <p>#{{ activeBooking.bookingNo }} · {{ activeBooking.customerName }}</p>
+          </div>
+          <button type="button" class="btn-close-modal" (click)="closeFlowModal()" [disabled]="flowSaving" aria-label="Close">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+
+        <div class="return-hints">
+          <span class="hint-pill"><i class="bi bi-calendar-event"></i> Scheduled Return: {{ scheduledReturnDate | date:'dd-MM-yyyy' }}</span>
+          @if (returnIsEarly) {
+            <span class="badge-early"><i class="bi bi-calendar-check"></i> Early Return</span>
+          }
+          @if (returnIsLate) {
+            <span class="badge-late"><i class="bi bi-exclamation-triangle"></i> Late ({{ extraDays }} days)</span>
+          }
+        </div>
+
+        <div class="modal-grid">
+          <div class="modal-col">
+            <app-custom-datepicker label="Actual Return Date" [(ngModel)]="returnDate" (dateChange)="onReturnDateChange()"></app-custom-datepicker>
+
+            <label class="fm-lbl">Problem / Inspection Notes</label>
+            <textarea class="fm-input" [(ngModel)]="returnNotes" rows="3" placeholder="Note stains, tears, missing buttons, or repairs needed..."></textarea>
+
+            <app-damage-pic-uploader
+              [images]="modalDamageImages"
+              (imagesChange)="modalDamageImages = $event"
+              title="Damage Photos (Optional)">
+            </app-damage-pic-uploader>
+          </div>
+
+          <div class="modal-col">
+            <div class="flow-breakdown">
+              <div class="fb-row"><span>Deposit Held</span><strong>{{ activeBooking.depositAmount | currency:'INR' }}</strong></div>
+              @if (lateCharge > 0) {
+                <div class="fb-row warn"><span>Late Charge ({{ extraDays }} days)</span><strong>- {{ lateCharge | currency:'INR' }}</strong></div>
+              }
+              @if (damageDeduction > 0) {
+                <div class="fb-row warn"><span>Damage Cut</span><strong>- {{ damageDeduction | currency:'INR' }}</strong></div>
+              }
+              <div class="fb-row total refund"><span>Refund to Customer</span><strong>{{ refundAmount | currency:'INR' }}</strong></div>
+            </div>
+
+            <label class="fm-lbl">Damage Deduction (from deposit)</label>
+            <div class="amount-adj">
+              <button type="button" class="adj-btn" (click)="adjustDamage(-100)">−</button>
+              <input type="number" [(ngModel)]="damageDeduction" (ngModelChange)="onDamageChange()" min="0" />
+              <button type="button" class="adj-btn" (click)="adjustDamage(100)">+</button>
+            </div>
+
+            <label class="fm-lbl">Net Refund Amount</label>
+            <div class="amount-adj">
+              <button type="button" class="adj-btn" (click)="adjustRefund(-100)">−</button>
+              <input type="number" [(ngModel)]="refundAmount" min="0" />
+              <button type="button" class="adj-btn" (click)="adjustRefund(100)">+</button>
+            </div>
+
+            <label class="fm-lbl">Refund Mode</label>
+            <div class="mode-btns">
+              <button type="button" [class.active]="returnMode === 'Cash'" (click)="returnMode = 'Cash'"><i class="bi bi-cash-stack"></i> Cash</button>
+              <button type="button" [class.active]="returnMode === 'Online'" (click)="returnMode = 'Online'"><i class="bi bi-phone"></i> Online</button>
+            </div>
+
+            @if (returnMode === 'Online') {
+              <label class="fm-lbl">Transaction No. / UPI Ref</label>
+              <input class="fm-input" [(ngModel)]="returnTxn" placeholder="UPI / Bank reference ID" />
+            }
+          </div>
+        </div>
+
+        <div class="modal-actions rm-footer">
+          <button type="button" class="btn-outline" (click)="closeFlowModal()" [disabled]="flowSaving">Cancel</button>
+          <button type="button" class="btn-primary" (click)="confirmReturn()" [disabled]="flowSaving">
+            <i class="bi bi-check2-circle"></i>
+            {{ flowSaving ? 'Processing...' : 'Confirm Return & Settle Refund' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ApiService } from '../../../core/services/api.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { AlertService } from '../../../core/services/alert.service';
@@ -26,7 +27,7 @@ export interface DeliveryReportRow {
 @Component({
   selector: 'app-delivery-report',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, FormsModule, CustomDatePickerComponent],
+  imports: [CurrencyPipe, DatePipe, FormsModule, CustomDatePickerComponent, RouterLink],
   templateUrl: './delivery-report.component.html',
   styleUrl: './delivery-report.component.scss'
 })
@@ -40,6 +41,29 @@ export class DeliveryReportComponent implements OnInit {
   fromDate = new Date().toISOString().substring(0, 10);
   toDate = new Date().toISOString().substring(0, 10);
   loading = false;
+  statusFilter: 'all' | 'pending' | 'delivered' = 'all';
+
+  get pendingCount(): number {
+    return this.rows.filter(r => this.canDeliver(r)).length;
+  }
+
+  get deliveredCount(): number {
+    return this.rows.filter(r => !this.canDeliver(r)).length;
+  }
+
+  get pendingCollectionTotal(): number {
+    return this.rows.filter(r => this.canDeliver(r)).reduce((s, r) => s + (r.pendingAmount || 0), 0);
+  }
+
+  get filteredRows(): DeliveryReportRow[] {
+    if (this.statusFilter === 'pending') return this.rows.filter(r => this.canDeliver(r));
+    if (this.statusFilter === 'delivered') return this.rows.filter(r => !this.canDeliver(r));
+    return this.rows;
+  }
+
+  setStatusFilter(f: 'all' | 'pending' | 'delivered') {
+    this.statusFilter = f;
+  }
 
   productDetailsOpen = false;
   deliveryOpen = false;

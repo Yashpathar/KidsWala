@@ -1,0 +1,857 @@
+<div class="bill-search-page">
+  <div class="page-header flex-between anim-fade-in">
+    <div>
+      <span class="eyebrow-chip"><i class="bi bi-receipt-cutoff"></i> INSTANT BILL LOOKUP</span>
+      <h2>Search Bill Number</h2>
+      <p class="breadcrumb"><a routerLink="/dashboard" class="crumb-home"><i class="bi bi-house-door-fill"></i> Home</a> / BOOKING / <strong>Bill Search</strong></p>
+    </div>
+    <div class="header-actions">
+      <a routerLink="/booking/list" class="btn-outline">
+        <i class="bi bi-journal-text"></i>
+        <span>Booking List</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Search Box Card -->
+  <div class="ui-card search-card anim-card" style="--anim-order: 1">
+    <form (submit)="searchBill(); $event.preventDefault()" class="search-form">
+      <div class="search-row">
+        <div class="input-group-bill">
+          <label for="billNoInput">Bill / Booking Number</label>
+          <div class="input-box">
+            <div class="bk-fixed-prefix" aria-hidden="true">
+              <i class="bi bi-hash"></i>
+              <span>BK</span>
+            </div>
+            <input
+              id="billNoInput"
+              type="text"
+              inputmode="numeric"
+              class="bill-search-input"
+              [(ngModel)]="billQuery"
+              name="billQuery"
+              (input)="onInputChange()"
+              (focus)="onInputFocus()"
+              (blur)="hideSuggestionsDelayed()"
+              placeholder="Enter bill number (e.g. 1001, 1002, 1003)..."
+              autocomplete="off"
+            />
+            @if (billQuery) {
+              <button type="button" class="btn-clear-input" (click)="clearSearch()" title="Clear search">
+                <i class="bi bi-x-lg"></i>
+              </button>
+            }
+
+            @if (showSuggestions && suggestions.length) {
+              <ul class="bill-suggestions anim-slide-down">
+                <li class="sugg-head">Matching Bills</li>
+                @for (s of suggestions; track s.bookingID) {
+                  <li class="sugg-item" (mousedown)="selectSuggestion(s)">
+                    <div class="sugg-left">
+                      <span class="sugg-code">#{{ s.bookingNo }}</span>
+                      <div class="sugg-customer">
+                        <strong>{{ s.customerName }}</strong>
+                        @if (s.contactNo1) {
+                          <small><i class="bi bi-telephone"></i> {{ s.contactNo1 }}</small>
+                        }
+                      </div>
+                    </div>
+                    <div class="sugg-right">
+                      <span class="sugg-amt">{{ s.totalAmount | currency:'INR' }}</span>
+                      <span class="mini-pill" [ngClass]="statusClass(s.bookingStatus)">{{ s.bookingStatus }}</span>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        </div>
+
+        <div class="search-actions">
+          <button type="submit" class="btn-primary btn-find-bill" [disabled]="loading">
+            @if (loading) {
+              <i class="bi bi-arrow-repeat spin"></i> <span>Searching...</span>
+            } @else {
+              <i class="bi bi-search"></i> <span>Get Bill Data</span>
+            }
+          </button>
+          @if (searched || billQuery) {
+            <button type="button" class="btn-outline btn-reset" (click)="clearSearch()">
+              <i class="bi bi-arrow-counterclockwise"></i> <span>Reset</span>
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (recentBills.length && !booking) {
+        <div class="recent-bills-bar">
+          <span class="recent-label"><i class="bi bi-clock-history"></i> Recent Bills:</span>
+          <div class="recent-chips">
+            @for (rb of recentBills; track rb.bookingID) {
+              <button type="button" class="recent-chip" (click)="selectSuggestion(rb)">
+                <span class="rc-no">#{{ rb.bookingNo }}</span>
+                <span class="rc-name">{{ rb.customerName }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </form>
+  </div>
+
+  <!-- Loading State -->
+  @if (loading) {
+    <div class="ui-card state-card loading-state anim-fade-in">
+      <div class="spinner-ring"></div>
+      <h4>Fetching Complete Bill Details...</h4>
+      <p>Loading customer profile, rented outfits, payment transactions, and settlement summary.</p>
+    </div>
+  }
+
+  <!-- Error / Not Found State -->
+  @if (!loading && errorMessage) {
+    <div class="ui-card state-card error-state anim-slide-up">
+      <div class="state-icon warn"><i class="bi bi-file-earmark-x"></i></div>
+      <h4>Bill Not Found</h4>
+      <p>{{ errorMessage }}</p>
+      <p class="hint-text">Check the bill number (for example <strong>BK1003</strong> or <strong>1003</strong>) or verify your selected branch access.</p>
+    </div>
+  }
+
+  <!-- Initial Prompt State -->
+  @if (!loading && !searched && !errorMessage) {
+    <div class="ui-card state-card empty-state anim-fade-in">
+      <div class="state-icon gold"><i class="bi bi-receipt"></i></div>
+      <h4>Ready to Search Any Bill</h4>
+      <p>Enter a bill number above or pick one of the recent bills to inspect every detail in one place.</p>
+    </div>
+  }
+
+  <!-- Full Bill Result -->
+  @if (!loading && booking) {
+    <div class="bill-result-wrap anim-slide-up">
+
+      <!-- 1. Hero Header Card -->
+      <div class="hero-bill-card">
+        <div class="hero-top">
+          <div class="hero-identity">
+            <div class="bill-number-badge">
+              <span class="bn-tag">BILL NO</span>
+              <strong>#{{ booking.bookingNo }}</strong>
+            </div>
+            <div class="hero-meta">
+              <div class="hero-badges">
+                <span class="status-pill" [ngClass]="statusClass(booking.bookingStatus)">
+                  <i class="bi bi-circle-fill dot"></i> {{ booking.bookingStatus || 'Booked' }}
+                </span>
+                <span class="status-pill" [ngClass]="paymentClass(booking.paymentStatus)">
+                  <i class="bi bi-wallet2"></i> Payment: {{ booking.paymentStatus || 'Pending' }}
+                </span>
+              </div>
+              <div class="hero-dates-line">
+                <span><i class="bi bi-calendar3"></i> Booking Date: <strong>{{ booking.bookingDate | date:'dd-MM-yyyy' }}</strong></span>
+                @if (booking.createdByName) {
+                  <span><i class="bi bi-person-badge"></i> Staff: <strong>{{ booking.createdByName }}</strong></span>
+                }
+                @if (booking.branchName) {
+                  <span><i class="bi bi-shop"></i> Branch: <strong>{{ booking.branchName }}</strong></span>
+                }
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-buttons">
+            @if (canDeliverBill) {
+              <button type="button" class="btn-deliver-action" (click)="openDeliveryModal()">
+                <i class="bi bi-truck"></i> <span>Confirm Delivery</span>
+              </button>
+            }
+            @if (canReturnBill) {
+              <button type="button" class="btn-return-action" (click)="openReturnModal()">
+                <i class="bi bi-arrow-return-left"></i> <span>Confirm Return</span>
+              </button>
+            }
+            <a [routerLink]="['/invoice', booking.bookingID]" class="btn-gold">
+              <i class="bi bi-printer-fill"></i> <span>Full Invoice / Print</span>
+            </a>
+            @if (canEditBooking) {
+              <a [routerLink]="['/booking/edit', booking.bookingID]" class="btn-ghost-light">
+                <i class="bi bi-pencil-square"></i> <span>Edit Booking</span>
+              </a>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 4-Card Financial KPI Strip -->
+      <div class="kpi-strip">
+        <div class="kpi-card total">
+          <div class="kpi-icon"><i class="bi bi-receipt"></i></div>
+          <div class="kpi-info">
+            <span class="kpi-lbl">Grand Total</span>
+            <strong class="kpi-val">{{ booking.totalAmount | currency:'INR' }}</strong>
+            <small class="kpi-sub">{{ items.length }} {{ items.length === 1 ? 'outfit' : 'outfits' }} · {{ booking.rentDays || 0 }} {{ (booking.rentDays || 0) === 1 ? 'day' : 'days' }} · Rent + Deposit</small>
+          </div>
+        </div>
+
+        <div class="kpi-card rent">
+          <div class="kpi-icon"><i class="bi bi-bag-check-fill"></i></div>
+          <div class="kpi-info">
+            <span class="kpi-lbl">Total Rent</span>
+            <strong class="kpi-val">{{ booking.totalRentAmount | currency:'INR' }}</strong>
+            <small class="kpi-sub">
+              @if (booking.discountAmount > 0) {
+                Discount: -{{ booking.discountAmount | currency:'INR' }}
+              } @else if (booking.extraChargeAmount > 0) {
+                Incl. +{{ booking.extraChargeAmount | currency:'INR' }} late fee
+              } @else {
+                Extra rate: ₹{{ booking.extraChargePerDay || 150 }}/day
+              }
+            </small>
+          </div>
+        </div>
+
+        <div class="kpi-card deposit">
+          <div class="kpi-icon"><i class="bi bi-shield-check"></i></div>
+          <div class="kpi-info">
+            <span class="kpi-lbl">Security Deposit</span>
+            <strong class="kpi-val">{{ booking.depositAmount | currency:'INR' }}</strong>
+            <small class="kpi-sub">
+              @if (isReturned) {
+                Refunded: {{ booking.finalRefundAmount | currency:'INR' }}
+              } @else {
+                100% refundable on safe return
+              }
+            </small>
+          </div>
+        </div>
+
+        <div class="kpi-card" [class.settled]="isReturned" [class.due]="!isReturned && booking.remainingAmount > 0">
+          <div class="kpi-icon">
+            <i class="bi" [ngClass]="isReturned ? 'bi-check2-circle' : 'bi-cash-coin'"></i>
+          </div>
+          <div class="kpi-info">
+            @if (isReturned) {
+              <span class="kpi-lbl">Final Profit Settled</span>
+              <strong class="kpi-val text-success">{{ booking.finalProfitAmount | currency:'INR' }}</strong>
+              <small class="kpi-sub">Advance Paid: {{ booking.advanceAmount | currency:'INR' }}</small>
+            } @else {
+              <span class="kpi-lbl">Remaining Balance Due</span>
+              <strong class="kpi-val" [class.text-danger]="booking.remainingAmount > 0">{{ booking.remainingAmount | currency:'INR' }}</strong>
+              <small class="kpi-sub">Advance Paid: {{ booking.advanceAmount | currency:'INR' }}</small>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Customer, Schedule & Store Details Grid -->
+      <div class="details-grid">
+        <!-- Customer Details -->
+        <div class="ui-card info-panel">
+          <div class="panel-head">
+            <span class="head-ico"><i class="bi bi-person-vcard-fill"></i></span>
+            <h3>Customer Details</h3>
+          </div>
+          <div class="panel-body">
+            <div class="cust-name-row">
+              <div class="cust-avatar">{{ (booking.customerName || 'C').charAt(0).toUpperCase() }}</div>
+              <div>
+                <h4 class="cust-title">{{ booking.customerName || 'Unknown Customer' }}</h4>
+                @if (booking.city) {
+                  <span class="city-tag"><i class="bi bi-geo-alt-fill"></i> {{ booking.city }}</span>
+                }
+              </div>
+            </div>
+
+            <div class="kv-list">
+              <div class="kv-row">
+                <span class="k-label">Primary Mobile</span>
+                <span class="k-val">
+                  @if (booking.contactNo1) {
+                    <a class="tel-link" [href]="'tel:' + booking.contactNo1"><i class="bi bi-telephone-fill"></i> {{ booking.contactNo1 }}</a>
+                  } @else {
+                    —
+                  }
+                </span>
+              </div>
+              @if (booking.contactNo2 && booking.contactNo2 !== booking.contactNo1) {
+                <div class="kv-row">
+                  <span class="k-label">Alternate Mobile</span>
+                  <span class="k-val">
+                    <a class="tel-link" [href]="'tel:' + booking.contactNo2"><i class="bi bi-telephone"></i> {{ booking.contactNo2 }}</a>
+                  </span>
+                </div>
+              }
+              <div class="kv-row">
+                <span class="k-label">Address</span>
+                <span class="k-val">{{ booking.address || '—' }}</span>
+              </div>
+              @if (booking.customerNotes) {
+                <div class="kv-row">
+                  <span class="k-label">Customer Note</span>
+                  <span class="k-val muted">{{ booking.customerNotes }}</span>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Rental Schedule & Timeline -->
+        <div class="ui-card info-panel">
+          <div class="panel-head">
+            <span class="head-ico"><i class="bi bi-calendar-range-fill"></i></span>
+            <h3>Rental Schedule & Timeline</h3>
+          </div>
+          <div class="panel-body">
+            <div class="schedule-boxes">
+              <div class="sch-box delivery">
+                <span class="sch-tag"><i class="bi bi-truck"></i> Delivery</span>
+                <strong>{{ booking.deliveryDate | date:'dd-MM-yyyy' }}</strong>
+                <small>{{ booking.deliverySession || 'Day' }} Session</small>
+              </div>
+              <div class="sch-mid">
+                <span class="days-pill">{{ booking.rentDays || 0 }} {{ (booking.rentDays || 0) === 1 ? 'Day' : 'Days' }}</span>
+                <i class="bi bi-arrow-right"></i>
+              </div>
+              <div class="sch-box return">
+                <span class="sch-tag"><i class="bi bi-arrow-return-left"></i> Return Due</span>
+                <strong>{{ booking.returnDate | date:'dd-MM-yyyy' }}</strong>
+                <small>{{ booking.returnSession || 'Day' }} Session</small>
+              </div>
+            </div>
+
+            <div class="kv-list mt-3">
+              <div class="kv-row">
+                <span class="k-label">Booking Date</span>
+                <span class="k-val">{{ booking.bookingDate | date:'dd-MM-yyyy' }}</span>
+              </div>
+              <div class="kv-row">
+                <span class="k-label">Rental Event Window</span>
+                <span class="k-val">{{ booking.startDate | date:'dd-MM-yyyy' }} to {{ booking.endDate | date:'dd-MM-yyyy' }}</span>
+              </div>
+              @if (booking.actualReturnDate) {
+                <div class="kv-row">
+                  <span class="k-label">Actual Returned On</span>
+                  <span class="k-val fw-bold text-success">{{ booking.actualReturnDate | date:'dd-MM-yyyy' }}</span>
+                </div>
+              }
+              @if (booking.extraDays > 0) {
+                <div class="kv-row">
+                  <span class="k-label">Late Extra Days</span>
+                  <span class="k-val text-danger fw-bold">{{ booking.extraDays }} days (+{{ booking.extraChargeAmount | currency:'INR' }})</span>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Store / Branch & Notes -->
+        <div class="ui-card info-panel">
+          <div class="panel-head">
+            <span class="head-ico"><i class="bi bi-building-check"></i></span>
+            <h3>Store, Staff & Notes</h3>
+          </div>
+          <div class="panel-body">
+            @if (booking.companyName || booking.branchName) {
+              <div class="store-box">
+                @if (booking.companyLogo) {
+                  <img [src]="companyLogoUrl(booking.companyLogo)" (error)="onLogoImgError($event)" alt="Store Logo" class="store-logo" />
+                } @else {
+                  <div class="store-logo-fallback"><i class="bi bi-shop"></i></div>
+                }
+                <div class="store-meta">
+                  <strong>{{ booking.companyName || 'Store' }}</strong>
+                  @if (booking.branchName) {
+                    <small>{{ booking.branchName }} @if (booking.branchCode) { ({{ booking.branchCode }}) }</small>
+                  }
+                </div>
+              </div>
+            }
+
+            <div class="kv-list">
+              <div class="kv-row">
+                <span class="k-label">Booking Created By</span>
+                <span class="k-val">{{ booking.createdByName || '—' }}</span>
+              </div>
+              @if (booking.createdDate) {
+                <div class="kv-row">
+                  <span class="k-label">Logged Timestamp</span>
+                  <span class="k-val">{{ booking.createdDate | date:'dd-MM-yyyy hh:mm a' }}</span>
+                </div>
+              }
+            </div>
+
+            <div class="notes-callout">
+              <span class="notes-lbl"><i class="bi bi-journal-text"></i> Booking / Return Notes</span>
+              <p class="notes-text">{{ booking.notes || 'No notes recorded.' }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Rented Items List -->
+      <div class="ui-card section-card">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <span class="head-ico"><i class="bi bi-bag-heart-fill"></i></span>
+            <div>
+              <h3>Rented Outfits & Products ({{ items.length }})</h3>
+              <p>Click any product image to view full size</p>
+            </div>
+          </div>
+          <div class="section-totals">
+            <span class="tot-chip">Rent Total: <strong>{{ totalItemsRent | currency:'INR' }}</strong></span>
+            <span class="tot-chip">Deposit Total: <strong>{{ totalItemsDeposit | currency:'INR' }}</strong></span>
+          </div>
+        </div>
+
+        <div class="section-body">
+        @if (!items.length) {
+          <div class="sub-empty">No items attached to this bill.</div>
+        } @else {
+          <!-- Desktop Table -->
+          <div class="table-responsive desktop-only">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Image</th>
+                  <th>Code & Outfit</th>
+                  <th>Size / Pair Details</th>
+                  <th>Color</th>
+                  <th class="text-end">Base Rent</th>
+                  <th class="text-end">Disc %</th>
+                  <th class="text-end">Final Rent</th>
+                  <th class="text-end">Deposit</th>
+                  <th class="text-end">Item Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (it of items; track it.bookingDetailID || $index; let idx = $index) {
+                  <tr>
+                    <td>{{ idx + 1 }}</td>
+                    <td>
+                      <img
+                        [src]="productImageUrl(it.productImage)"
+                        (error)="onProductImgError($event)"
+                        (click)="lightbox.open(productImageUrl(it.productImage), it.productName || it.productCode)"
+                        alt="{{ it.productName || 'Product' }}"
+                        class="item-thumb clickable-img"
+                        title="Click to view full size"
+                      />
+                    </td>
+                    <td>
+                      <div class="prod-cell">
+                        <span class="sku-chip">{{ it.productCode }}</span>
+                        <strong>{{ it.productName }}</strong>
+                        @if (it.categoryName || it.ageGroup) {
+                          <small class="text-muted">{{ it.categoryName }} @if (it.ageGroup) { · {{ it.ageGroup }} }</small>
+                        }
+                      </div>
+                    </td>
+                    <td>
+                      @if (isPair(it)) {
+                        <div class="pair-tags">
+                          <span class="pair-chip"><i class="bi bi-layers-fill"></i> Full Pair Set</span>
+                          @if (it.topCode || it.topSize) {
+                            <small>Top/Blazer: <strong>{{ it.topCode || '—' }}</strong> (Size {{ it.topSize || '—' }})</small>
+                          }
+                          @if (it.bottomCode || it.bottomSize) {
+                            <small>Bottom/Pant: <strong>{{ it.bottomCode || '—' }}</strong> (Size {{ it.bottomSize || '—' }})</small>
+                          }
+                        </div>
+                      } @else {
+                        <span class="size-badge">Size {{ it.size || 'Std' }}</span>
+                      }
+                    </td>
+                    <td>{{ it.color || '—' }}</td>
+                    <td class="text-end font-monospace">{{ it.rentAmount | currency:'INR' }}</td>
+                    <td class="text-end">{{ it.discountPercent || 0 }}%</td>
+                    <td class="text-end font-monospace fw-bold">{{ (it.finalRentAmount ?? it.rentAmount) | currency:'INR' }}</td>
+                    <td class="text-end font-monospace">{{ it.depositAmount | currency:'INR' }}</td>
+                    <td class="text-end font-monospace fw-bold text-primary">
+                      {{ ((it.finalRentAmount ?? it.rentAmount ?? 0) + (it.depositAmount ?? 0)) | currency:'INR' }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Mobile Item Cards -->
+          <div class="mobile-only item-cards">
+            @for (it of items; track it.bookingDetailID || $index) {
+              <div class="m-item-card">
+                <div class="m-item-top">
+                  <img
+                    [src]="productImageUrl(it.productImage)"
+                    (error)="onProductImgError($event)"
+                    (click)="lightbox.open(productImageUrl(it.productImage), it.productName || it.productCode)"
+                    alt="{{ it.productName || 'Product' }}"
+                    class="item-thumb clickable-img"
+                  />
+                  <div class="m-item-title">
+                    <span class="sku-chip">{{ it.productCode }}</span>
+                    <strong>{{ it.productName }}</strong>
+                    <small>{{ it.color || 'Std Color' }} · Size {{ it.size || 'Std' }}</small>
+                  </div>
+                </div>
+                @if (isPair(it)) {
+                  <div class="m-pair-box">
+                    <span class="pair-chip"><i class="bi bi-layers-fill"></i> Full Pair Set</span>
+                    @if (it.topCode || it.topSize) {
+                      <div>Top: <strong>{{ it.topCode || '—' }}</strong> (Size {{ it.topSize || '—' }})</div>
+                    }
+                    @if (it.bottomCode || it.bottomSize) {
+                      <div>Bottom: <strong>{{ it.bottomCode || '—' }}</strong> (Size {{ it.bottomSize || '—' }})</div>
+                    }
+                  </div>
+                }
+                <div class="m-item-metrics">
+                  <div><span>Rent</span><strong>{{ (it.finalRentAmount ?? it.rentAmount) | currency:'INR' }}</strong></div>
+                  <div><span>Deposit</span><strong>{{ it.depositAmount | currency:'INR' }}</strong></div>
+                  <div><span>Disc</span><strong>{{ it.discountPercent || 0 }}%</strong></div>
+                </div>
+              </div>
+            }
+          </div>
+        }
+        </div>
+      </div>
+
+      <!-- 5. Financial Breakdown & Payment History Grid -->
+      <div class="bottom-grid">
+        <!-- Payment History -->
+        <div class="ui-card section-card">
+          <div class="section-head">
+            <div class="section-title-wrap">
+              <span class="head-ico"><i class="bi bi-credit-card-2-front-fill"></i></span>
+              <div>
+                <h3>Payment Transactions ({{ payments.length }})</h3>
+                <p>All payments recorded against Bill #{{ booking.bookingNo }}</p>
+              </div>
+            </div>
+            <div class="section-totals">
+              <span class="tot-chip">Logged Total: <strong class="text-success">{{ totalPaymentsCollected | currency:'INR' }}</strong></span>
+            </div>
+          </div>
+
+          <div class="section-body">
+          @if (!payments.length) {
+            <div class="sub-empty">
+              No individual payment transactions recorded for this bill yet.
+              <small class="d-block mt-1">Advance on booking header: <strong>{{ booking.advanceAmount | currency:'INR' }}</strong></small>
+            </div>
+          } @else {
+            <div class="table-responsive desktop-only">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Date & Time</th>
+                    <th>Type</th>
+                    <th>Mode</th>
+                    <th>Txn Ref</th>
+                    <th>Staff</th>
+                    <th class="text-end">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of payments; track p.paymentID || $index; let idx = $index) {
+                    <tr>
+                      <td>{{ idx + 1 }}</td>
+                      <td>{{ p.paymentDate | date:'dd-MM-yyyy hh:mm a' }}</td>
+                      <td><strong>{{ p.paymentType || 'Payment' }}</strong></td>
+                      <td><span class="mode-badge">{{ p.paymentMode || 'Cash' }}</span></td>
+                      <td class="font-monospace">{{ p.transactionNo || '—' }}</td>
+                      <td>{{ p.collectedByName || '—' }}</td>
+                      <td class="text-end font-monospace fw-bold text-success">+{{ p.paymentAmount | currency:'INR' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <div class="mobile-only pay-cards">
+              @for (p of payments; track p.paymentID || $index) {
+                <div class="m-pay-card">
+                  <div class="m-pay-top">
+                    <strong>{{ p.paymentType || 'Payment' }}</strong>
+                    <span class="fw-bold text-success">+{{ p.paymentAmount | currency:'INR' }}</span>
+                  </div>
+                  <div class="m-pay-meta">
+                    <span class="mode-badge">{{ p.paymentMode || 'Cash' }}</span>
+                    <small>{{ p.paymentDate | date:'dd-MM-yyyy hh:mm a' }}</small>
+                  </div>
+                  @if (p.transactionNo || p.collectedByName || p.notes) {
+                    <div class="m-pay-extra">
+                      @if (p.transactionNo) { <span>Ref: {{ p.transactionNo }}</span> }
+                      @if (p.collectedByName) { <span>By: {{ p.collectedByName }}</span> }
+                      @if (p.notes) { <span>Note: {{ p.notes }}</span> }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+          </div>
+        </div>
+
+        <!-- Complete Settlement Calculation -->
+        <div class="ui-card section-card settlement-card">
+          <div class="section-head">
+            <div class="section-title-wrap">
+              <span class="head-ico"><i class="bi bi-calculator-fill"></i></span>
+              <div>
+                <h3>Complete Bill Calculation</h3>
+                <p>Rent, deposit, deductions & final settlement</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-body">
+          <div class="calc-rows">
+            <div class="calc-row">
+              <span>Base Outfit Rent</span>
+              <strong>{{ (booking.totalRentAmount - (booking.extraChargeAmount || 0)) | currency:'INR' }}</strong>
+            </div>
+            @if (booking.discountAmount > 0) {
+              <div class="calc-row success">
+                <span>Discount Applied</span>
+                <strong>- {{ booking.discountAmount | currency:'INR' }}</strong>
+              </div>
+            }
+            @if (booking.extraDays > 0 || booking.extraChargeAmount > 0) {
+              <div class="calc-row danger">
+                <span>Late Return Charge ({{ booking.extraDays }} days &#64; ₹{{ booking.extraChargePerDay }}/day)</span>
+                <strong>+ {{ booking.extraChargeAmount | currency:'INR' }}</strong>
+              </div>
+            }
+            <div class="calc-row subtotal">
+              <span>Net Rental Amount</span>
+              <strong>{{ booking.totalRentAmount | currency:'INR' }}</strong>
+            </div>
+            <div class="calc-row">
+              <span>Security Deposit</span>
+              <strong>{{ booking.depositAmount | currency:'INR' }}</strong>
+            </div>
+            <div class="calc-row grand">
+              <span>Total Booking Bill</span>
+              <strong>{{ booking.totalAmount | currency:'INR' }}</strong>
+            </div>
+            <div class="calc-row success">
+              <span>Advance Paid</span>
+              <strong>- {{ booking.advanceAmount | currency:'INR' }}</strong>
+            </div>
+            <div class="calc-row highlight">
+              <span>Balance Due on Delivery</span>
+              <strong>{{ booking.remainingAmount | currency:'INR' }}</strong>
+            </div>
+
+            @if (isReturned || booking.damageDeductionAmount > 0 || booking.finalRefundAmount > 0) {
+              <div class="calc-divider">Return Settlement</div>
+              @if (booking.damageDeductionAmount > 0) {
+                <div class="calc-row danger">
+                  <span>Damage Deduction (from Deposit)</span>
+                  <strong>- {{ booking.damageDeductionAmount | currency:'INR' }}</strong>
+                </div>
+              }
+              <div class="calc-row success">
+                <span>Final Deposit Refunded</span>
+                <strong>{{ booking.finalRefundAmount | currency:'INR' }}</strong>
+              </div>
+              <div class="calc-row grand">
+                <span>Final Realized Profit</span>
+                <strong>{{ booking.finalProfitAmount | currency:'INR' }}</strong>
+              </div>
+            }
+          </div>
+          </div>
+        </div>
+      </div>
+
+      <app-damage-pic-uploader
+        [bookingId]="booking.bookingID"
+        [images]="damageImages"
+        [autoSave]="true"
+        (imagesChange)="damageImages = $event"
+        title="Damage / Return Inspection Photos">
+      </app-damage-pic-uploader>
+
+    </div>
+  }
+
+  <!-- Process Delivery Confirmation Modal -->
+  @if (deliveryOpen && booking) {
+    <div class="app-modal-backdrop" (click)="closeFlowModal()">
+      <div class="app-modal-panel ui-card flow-modal" (click)="$event.stopPropagation()">
+        <div class="fm-head">
+          <div>
+            <h3><i class="bi bi-truck"></i> Confirm Delivery Payment</h3>
+            <p>#{{ booking.bookingNo }} · {{ booking.customerName }}</p>
+          </div>
+          <button type="button" class="fm-close" (click)="closeFlowModal()" [disabled]="flowSaving" aria-label="Close">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+
+        @if (items.length) {
+          <div class="delivery-items-list">
+            @for (item of items; track item.bookingDetailID || $index) {
+              <div class="delivery-item-card">
+                <div class="item-img-col">
+                  <img
+                    [src]="productImageUrl(item.productImage)"
+                    (error)="onProductImgError($event)"
+                    (click)="lightbox.open(productImageUrl(item.productImage), (item.productCode || '') + ' - ' + (item.productName || ''), $event)"
+                    alt="{{ item.productName || 'Outfit' }}"
+                    class="clickable-thumb"
+                    title="Click to view full size image"
+                  />
+                </div>
+                <div class="item-info-col">
+                  <div class="item-code-name">
+                    <strong class="code-badge">{{ item.productCode }}</strong>
+                    <span class="item-name">{{ item.productName }}</span>
+                  </div>
+                  <div class="item-details-pills mt-1">
+                    @if (isPair(item)) {
+                      <span class="blazer-badge">Blazer: <b>{{ item.topSize || item.size || '-' }}</b></span>
+                      <span class="pant-badge">Pant: <b>{{ item.bottomSize || item.size || '-' }}</b></span>
+                    } @else {
+                      <span class="single-size-badge">Size: <b>{{ item.size || '-' }}</b></span>
+                    }
+                    @if (item.color) {
+                      <span class="color-badge">{{ item.color }}</span>
+                    }
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <div class="flow-breakdown">
+          <div class="fb-row"><span>Remaining Rent</span><strong>{{ deliveryRentPart | currency:'INR' }}</strong></div>
+          <div class="fb-row"><span>+ Security Deposit</span><strong>{{ deliveryDepositPart | currency:'INR' }}</strong></div>
+          <div class="fb-row total"><span>Collect at Delivery</span><strong>{{ deliveryAmount | currency:'INR' }}</strong></div>
+        </div>
+
+        <label class="fm-lbl">Amount Collected (adjust +/−)</label>
+        <div class="amount-adj">
+          <button type="button" class="adj-btn" (click)="adjustDelivery(-100)">−</button>
+          <input type="number" [(ngModel)]="deliveryAmount" min="0" />
+          <button type="button" class="adj-btn" (click)="adjustDelivery(100)">+</button>
+        </div>
+
+        <label class="fm-lbl">Payment Mode</label>
+        <div class="mode-btns">
+          <button type="button" [class.active]="deliveryMode === 'Cash'" (click)="deliveryMode = 'Cash'"><i class="bi bi-cash-stack"></i> Cash</button>
+          <button type="button" [class.active]="deliveryMode === 'Online'" (click)="deliveryMode = 'Online'"><i class="bi bi-phone"></i> Online</button>
+        </div>
+
+        @if (deliveryMode === 'Online') {
+          <label class="fm-lbl">Transaction No.</label>
+          <input class="fm-input" [(ngModel)]="deliveryTxn" placeholder="UPI / bank reference no." />
+        }
+
+        <div class="modal-actions">
+          <button type="button" class="btn-outline" (click)="closeFlowModal()" [disabled]="flowSaving">Cancel</button>
+          <button type="button" class="btn-primary" (click)="confirmDelivery()" [disabled]="flowSaving">
+            <i class="bi bi-check2-circle"></i>
+            {{ flowSaving ? 'Processing...' : 'Confirm Delivery' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Process Return Confirmation Modal -->
+  @if (returnOpen && booking) {
+    <div class="app-modal-backdrop" (click)="closeFlowModal()">
+      <div class="app-modal-panel return-modal ui-card" (click)="$event.stopPropagation()">
+        <div class="rm-header">
+          <div>
+            <h3><i class="bi bi-arrow-return-left"></i> Confirm Return & Settle Refund</h3>
+            <p>#{{ booking.bookingNo }} · {{ booking.customerName }}</p>
+          </div>
+          <button type="button" class="btn-close-modal" (click)="closeFlowModal()" [disabled]="flowSaving" aria-label="Close">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+
+        <div class="return-hints">
+          <span class="hint-pill"><i class="bi bi-calendar-event"></i> Scheduled Return: {{ scheduledReturnDate | date:'dd-MM-yyyy' }}</span>
+          @if (returnIsEarly) {
+            <span class="badge-early"><i class="bi bi-calendar-check"></i> Early Return</span>
+          }
+          @if (returnIsLate) {
+            <span class="badge-late"><i class="bi bi-exclamation-triangle"></i> Late ({{ extraDays }} days)</span>
+          }
+        </div>
+
+        <div class="modal-grid">
+          <div class="modal-col">
+            <app-custom-datepicker label="Actual Return Date" [(ngModel)]="returnDate" (dateChange)="onReturnDateChange()"></app-custom-datepicker>
+
+            <label class="fm-lbl">Problem / Inspection Notes</label>
+            <textarea class="fm-input" [(ngModel)]="returnNotes" rows="3" placeholder="Note stains, tears, missing buttons, or repairs needed..."></textarea>
+
+            <app-damage-pic-uploader
+              [images]="modalDamageImages"
+              (imagesChange)="modalDamageImages = $event"
+              title="Damage Photos (Optional)">
+            </app-damage-pic-uploader>
+          </div>
+
+          <div class="modal-col">
+            <div class="flow-breakdown">
+              <div class="fb-row"><span>Deposit Held</span><strong>{{ booking.depositAmount | currency:'INR' }}</strong></div>
+              @if (lateCharge > 0) {
+                <div class="fb-row warn"><span>Late Charge ({{ extraDays }} days)</span><strong>- {{ lateCharge | currency:'INR' }}</strong></div>
+              }
+              @if (damageDeduction > 0) {
+                <div class="fb-row warn"><span>Damage Cut</span><strong>- {{ damageDeduction | currency:'INR' }}</strong></div>
+              }
+              <div class="fb-row total refund"><span>Refund to Customer</span><strong>{{ refundAmount | currency:'INR' }}</strong></div>
+            </div>
+
+            <label class="fm-lbl">Damage Deduction (from deposit)</label>
+            <div class="amount-adj">
+              <button type="button" class="adj-btn" (click)="adjustDamage(-100)">−</button>
+              <input type="number" [(ngModel)]="damageDeduction" (ngModelChange)="onDamageChange()" min="0" />
+              <button type="button" class="adj-btn" (click)="adjustDamage(100)">+</button>
+            </div>
+
+            <label class="fm-lbl">Net Refund Amount</label>
+            <div class="amount-adj">
+              <button type="button" class="adj-btn" (click)="adjustRefund(-100)">−</button>
+              <input type="number" [(ngModel)]="refundAmount" min="0" />
+              <button type="button" class="adj-btn" (click)="adjustRefund(100)">+</button>
+            </div>
+
+            <label class="fm-lbl">Refund Mode</label>
+            <div class="mode-btns">
+              <button type="button" [class.active]="returnMode === 'Cash'" (click)="returnMode = 'Cash'"><i class="bi bi-cash-stack"></i> Cash</button>
+              <button type="button" [class.active]="returnMode === 'Online'" (click)="returnMode = 'Online'"><i class="bi bi-phone"></i> Online</button>
+            </div>
+
+            @if (returnMode === 'Online') {
+              <label class="fm-lbl">Transaction No. / UPI Ref</label>
+              <input class="fm-input" [(ngModel)]="returnTxn" placeholder="UPI / Bank reference ID" />
+            }
+          </div>
+        </div>
+
+        <div class="modal-actions rm-footer">
+          <button type="button" class="btn-outline" (click)="closeFlowModal()" [disabled]="flowSaving">Cancel</button>
+          <button type="button" class="btn-primary" (click)="confirmReturn()" [disabled]="flowSaving">
+            <i class="bi bi-check2-circle"></i>
+            {{ flowSaving ? 'Processing...' : 'Confirm Return & Settle Refund' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

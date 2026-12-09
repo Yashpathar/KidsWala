@@ -7,9 +7,11 @@ import { AuthService } from '../../../core/services/auth.service';
 import { BookingReturnService } from '../../../core/services/booking-return.service';
 import { AlertService } from '../../../core/services/alert.service';
 import { ImageLightboxService } from '../../../core/services/image-lightbox.service';
+import { DamagePicService } from '../../../core/services/damage-pic.service';
 import { computeReturnRefund } from '../../../core/utils/booking-return.util';
 import { environment } from '../../../../environments/environment';
 import { CustomDatePickerComponent } from '../../../shared/components/custom-date-picker/custom-date-picker.component';
+import { DamagePicUploaderComponent } from '../../../shared/components/damage-pic-uploader/damage-pic-uploader.component';
 import {
   asArray,
   extractErrorMessage,
@@ -38,12 +40,21 @@ export interface BookingRow {
   finalRefundAmount?: number;
   deliverySession?: string;
   returnSession?: string;
+  damageImage?: string;
+  bookingCreatedBy?: number;
+  bookedByName?: string;
+}
+
+export interface StaffCountSummary {
+  userID: number;
+  name: string;
+  count: number;
 }
 
 @Component({
   selector: 'app-booking-list',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, RouterLink, FormsModule, CustomDatePickerComponent],
+  imports: [CurrencyPipe, DatePipe, RouterLink, FormsModule, CustomDatePickerComponent, DamagePicUploaderComponent],
   templateUrl: './booking-list.component.html',
   styleUrl: './booking-list.component.scss'
 })
@@ -52,9 +63,12 @@ export class BookingListComponent implements OnInit {
   private auth = inject(AuthService);
   private returnService = inject(BookingReturnService);
   private alert = inject(AlertService);
+  private damagePic = inject(DamagePicService);
   lightbox = inject(ImageLightboxService);
 
-  bookings: BookingRow[] = [];
+  allBookings: BookingRow[] = [];
+  staffUsers: { userID: number; name: string }[] = [];
+  selectedStaffId: number | null = null;
   search = '';
   status = '';
   fromDate = this.today();
@@ -62,6 +76,37 @@ export class BookingListComponent implements OnInit {
   loading = false;
   message = '';
   messageType: 'success' | 'error' = 'success';
+
+  get bookings(): BookingRow[] {
+    if (this.selectedStaffId === null) return this.allBookings;
+    return this.allBookings.filter(b => b.bookingCreatedBy === this.selectedStaffId);
+  }
+
+  get staffSummary(): StaffCountSummary[] {
+    const map = new Map<number, StaffCountSummary>();
+
+    for (const u of this.staffUsers) {
+      map.set(u.userID, { userID: u.userID, name: u.name, count: 0 });
+    }
+
+    for (const b of this.allBookings) {
+      const uid = Number(b.bookingCreatedBy ?? 0);
+      if (uid <= 0 && !b.bookedByName) continue;
+      const existing = map.get(uid);
+      if (existing) {
+        existing.count += 1;
+        if (!existing.name && b.bookedByName) existing.name = b.bookedByName;
+      } else {
+        map.set(uid, {
+          userID: uid,
+          name: b.bookedByName || `User #${uid}`,
+          count: 1
+        });
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }
 
   deliveryOpen = false;
   returnOpen = false;
@@ -89,6 +134,8 @@ export class BookingListComponent implements OnInit {
   refundManual = false;
   returnMode: 'Cash' | 'Online' = 'Cash';
   returnTxn = '';
+  damageImages: string[] = [];
+  activeBookingDamageImages: string[] = [];
 
   get footerTotals() {
     return this.bookings.reduce(
@@ -104,8 +151,29 @@ export class BookingListComponent implements OnInit {
   }
 
   ngOnInit() {
+    this.loadStaffUsers();
     this.load();
     this.returnDate = this.today();
+  }
+
+  private loadStaffUsers() {
+    this.api.get<unknown>('/user', { companyId: this.auth.currentUser()?.companyID }).subscribe({
+      next: r => {
+        if (!r.success) return;
+        this.staffUsers = asArray<unknown>(r.data)
+          .map(u => {
+            const row = normalizeRow(u);
+            const id = pickId(row, 'userID', 'UserID');
+            const name = String(pickField<string>(row, 'fullName', 'FullName', 'username', 'Username') ?? '').trim();
+            return { userID: id, name };
+          })
+          .filter(u => u.userID > 0 && !!u.name);
+      }
+    });
+  }
+
+  toggleStaff(userId: number) {
+    this.selectedStaffId = this.selectedStaffId === userId ? null : userId;
   }
 
   load() {
@@ -118,7 +186,7 @@ export class BookingListComponent implements OnInit {
       next: r => {
         this.loading = false;
         if (r.success) {
-          this.bookings = asArray<unknown>(r.data)
+          this.allBookings = asArray<unknown>(r.data)
             .map(row => this.mapRow(row))
             .filter(booking => {
               const bookingDate = booking.bookingDate.slice(0, 10);
@@ -127,7 +195,7 @@ export class BookingListComponent implements OnInit {
             })
             .sort((a, b) => b.bookingDate.localeCompare(a.bookingDate) || b.bookingID - a.bookingID);
         } else {
-          this.bookings = [];
+          this.allBookings = [];
           this.showMsg(r.message || 'Failed to load bookings', 'error');
         }
       },
@@ -165,12 +233,16 @@ export class BookingListComponent implements OnInit {
       paymentStatus: String(pickField<string>(r, 'paymentStatus', 'PaymentStatus') ?? ''),
       finalRefundAmount: Number(pickField(r, 'finalRefundAmount', 'FinalRefundAmount') ?? 0) || undefined,
       deliverySession: String(pickField<string>(r, 'deliverySession', 'DeliverySession') ?? ''),
-      returnSession: String(pickField<string>(r, 'returnSession', 'ReturnSession') ?? '')
+      returnSession: String(pickField<string>(r, 'returnSession', 'ReturnSession') ?? ''),
+      damageImage: String(pickField<string>(r, 'damageImage', 'DamageImage') ?? ''),
+      bookingCreatedBy: Number(pickField(r, 'bookingCreatedBy', 'BookingCreatedBy') ?? 0) || undefined,
+      bookedByName: String(pickField<string>(r, 'bookedByName', 'BookedByName') ?? '')
     };
   }
 
   openProductDetails(b: BookingRow) {
     this.activeBooking = b;
+    this.activeBookingDamageImages = this.damagePic.parseDamageImages(b.damageImage);
     this.productDetailsOpen = true;
     this.productDetailsLoading = true;
     this.activeBookingDetails = null;
@@ -180,12 +252,24 @@ export class BookingListComponent implements OnInit {
         this.productDetailsLoading = false;
         if (r.success && r.data) {
           this.activeBookingDetails = r.data;
+          const header = r.data.header ?? r.data.Header;
+          if (header) {
+            const rawImg = pickField<string>(normalizeRow(header), 'damageImage', 'DamageImage');
+            this.activeBookingDamageImages = this.damagePic.parseDamageImages(rawImg);
+          }
         }
       },
       error: () => {
         this.productDetailsLoading = false;
       }
     });
+  }
+
+  onBookingDamageImagesChange(imgs: string[]) {
+    this.activeBookingDamageImages = imgs;
+    if (this.activeBooking) {
+      this.activeBooking.damageImage = this.damagePic.serializeDamageImages(imgs);
+    }
   }
 
   openDelivery(b: BookingRow) {
@@ -214,6 +298,7 @@ export class BookingListComponent implements OnInit {
     this.returnDate = this.today();
     this.damageDeduction = 0;
     this.returnNotes = '';
+    this.damageImages = this.damagePic.parseDamageImages(b.damageImage);
     this.refundManual = false;
     this.returnMode = 'Cash';
     this.returnTxn = '';
@@ -237,6 +322,10 @@ export class BookingListComponent implements OnInit {
             pickField(row, 'returnDate', 'ReturnDate') ?? this.activeBooking.returnDate
           );
           this.scheduledReturnDate = this.activeBooking.returnDate.substring(0, 10);
+          if (!this.damageImages.length) {
+            const rawImg = pickField<string>(row, 'damageImage', 'DamageImage');
+            this.damageImages = this.damagePic.parseDamageImages(rawImg);
+          }
         }
         this.recalcReturn();
       }
@@ -370,6 +459,7 @@ export class BookingListComponent implements OnInit {
         actualReturnDate: this.returnDate,
         damageDeductionAmount: this.damageDeduction,
         returnNotes: notes,
+        damageImage: this.damagePic.serializeDamageImages(this.damageImages),
         refundAmount: this.refundAmount,
         paymentMode: this.returnMode,
         transactionNo: this.returnTxn

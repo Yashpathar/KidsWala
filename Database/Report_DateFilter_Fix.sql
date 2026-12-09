@@ -161,12 +161,13 @@ BEGIN
            P.PaymentDate, P.TransactionNo
     FROM tblPayments P
     INNER JOIN tblBookings B ON P.BookingID = B.BookingID
-    WHERE (@FromDate IS NULL OR CAST(P.PaymentDate AS DATE) >= @FromDate)
+    WHERE ISNULL(B.IsDeleted, 0) = 0
+      AND (@FromDate IS NULL OR CAST(P.PaymentDate AS DATE) >= @FromDate)
       AND (@ToDate IS NULL OR CAST(P.PaymentDate AS DATE) <= @ToDate)
-      AND (@CompanyID IS NULL OR @CompanyID = 0 OR P.CompanyID = @CompanyID)
+      AND (@CompanyID IS NULL OR @CompanyID = 0 OR P.CompanyID = @CompanyID OR B.CompanyID = @CompanyID)
       AND (@BranchID IS NULL OR @BranchID = 0 OR B.BranchID = @BranchID)
-      AND (@FilterUserID IS NULL OR B.BookingCreatedBy = @FilterUserID)
-    ORDER BY P.PaymentDate DESC;
+      AND (@FilterUserID IS NULL OR @FilterUserID = 0 OR B.BookingCreatedBy = @FilterUserID)
+    ORDER BY P.PaymentDate DESC, P.PaymentID DESC;
 END
 GO
 
