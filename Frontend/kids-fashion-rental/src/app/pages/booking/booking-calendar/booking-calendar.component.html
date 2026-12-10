@@ -28,8 +28,20 @@
       </div>
 
       <div class="cal-summary-pills">
-        <span class="sum-pill del"><i class="bi bi-truck"></i> Deliveries: <strong>{{ monthTotalDeliveries }}</strong></span>
-        <span class="sum-pill ret"><i class="bi bi-arrow-return-left"></i> Returns: <strong>{{ monthTotalReturns }}</strong></span>
+        <span class="sum-pill del">
+          <i class="bi bi-truck"></i>
+          Deliveries: <strong>{{ monthTotalDeliveries }}</strong>
+          @if (monthTotalDeliveries > 0) {
+            <em class="done-tag">{{ monthDeliveriesDone }} Done</em>
+          }
+        </span>
+        <span class="sum-pill ret">
+          <i class="bi bi-arrow-return-left"></i>
+          Returns: <strong>{{ monthTotalReturns }}</strong>
+          @if (monthTotalReturns > 0) {
+            <em class="done-tag">{{ monthReturnsDone }} Done</em>
+          }
+        </span>
         <span class="sum-pill days"><i class="bi bi-calendar-event"></i> Busy Days: <strong>{{ monthActiveDays }}</strong></span>
         <button type="button" class="btn-outline btn-sm" (click)="loadBookings()" [disabled]="loading">
           <i class="bi bi-arrow-clockwise" [class.spin]="loading"></i> Refresh
@@ -53,23 +65,52 @@
             [class.out-month]="!c.inCurrentMonth"
             [class.is-today]="c.isToday"
             [class.has-activity]="c.deliveryCount > 0 || c.returnCount > 0"
+            [class.all-done]="c.isAllDone"
+            [class.has-pending]="c.hasPendingWork"
             (click)="openDay(c.dateKey)"
             [title]="'View all bookings for ' + c.dateKey"
           >
             <div class="db-top">
               <span class="db-date">{{ c.dayNumber }}</span>
+              @if (c.isAllDone) {
+                <span class="db-status-chip done" title="All deliveries & returns completed">
+                  <i class="bi bi-check2-circle"></i> Done
+                </span>
+              } @else if (c.hasPendingWork) {
+                <span class="db-status-chip pending" title="Pending delivery or return">
+                  {{ c.deliveryPendingCount + c.returnPendingCount }} Pending
+                </span>
+              }
               <span class="db-day">{{ c.dayShort }}</span>
             </div>
 
             <div class="db-counts">
-              <span class="cnt-pill delivery" [class.zero]="c.deliveryCount === 0">
-                <i class="bi bi-truck"></i>
+              <span
+                class="cnt-pill delivery"
+                [class.zero]="c.deliveryCount === 0"
+                [class.is-done]="c.deliveryCount > 0 && c.deliveryPendingCount === 0"
+                [class.is-pending]="c.deliveryPendingCount > 0">
+                <i class="bi" [ngClass]="c.deliveryCount > 0 && c.deliveryPendingCount === 0 ? 'bi-check-circle-fill' : 'bi-truck'"></i>
                 <span>Delivery</span>
+                @if (c.deliveryCount > 0) {
+                  <span class="pill-state">
+                    {{ c.deliveryPendingCount === 0 ? 'Done' : (c.deliveryDoneCount > 0 ? c.deliveryDoneCount + '/' + c.deliveryCount : 'Due') }}
+                  </span>
+                }
                 <strong>{{ c.deliveryCount }}</strong>
               </span>
-              <span class="cnt-pill return" [class.zero]="c.returnCount === 0">
-                <i class="bi bi-arrow-return-left"></i>
+              <span
+                class="cnt-pill return"
+                [class.zero]="c.returnCount === 0"
+                [class.is-done]="c.returnCount > 0 && c.returnPendingCount === 0"
+                [class.is-pending]="c.returnPendingCount > 0">
+                <i class="bi" [ngClass]="c.returnCount > 0 && c.returnPendingCount === 0 ? 'bi-check-circle-fill' : 'bi-arrow-return-left'"></i>
                 <span>Return</span>
+                @if (c.returnCount > 0) {
+                  <span class="pill-state">
+                    {{ c.returnPendingCount === 0 ? 'Done' : (c.returnDoneCount > 0 ? c.returnDoneCount + '/' + c.returnCount : 'Due') }}
+                  </span>
+                }
                 <strong>{{ c.returnCount }}</strong>
               </span>
             </div>
@@ -106,11 +147,25 @@
 
             <div class="mdb-stats">
               <div class="mdb-stat del">
-                <span><i class="bi bi-truck"></i> Delivery</span>
+                <span>
+                  <i class="bi bi-truck"></i> Delivery
+                  @if (c.deliveryCount > 0) {
+                    <em class="m-chip" [class.done]="c.deliveryPendingCount === 0">
+                      {{ c.deliveryPendingCount === 0 ? '✓ Done' : c.deliveryDoneCount + '/' + c.deliveryCount + ' Done' }}
+                    </em>
+                  }
+                </span>
                 <strong>{{ c.deliveryCount }}</strong>
               </div>
               <div class="mdb-stat ret">
-                <span><i class="bi bi-arrow-return-left"></i> Return</span>
+                <span>
+                  <i class="bi bi-arrow-return-left"></i> Return
+                  @if (c.returnCount > 0) {
+                    <em class="m-chip" [class.done]="c.returnPendingCount === 0">
+                      {{ c.returnPendingCount === 0 ? '✓ Done' : c.returnDoneCount + '/' + c.returnCount + ' Done' }}
+                    </em>
+                  }
+                </span>
                 <strong>{{ c.returnCount }}</strong>
               </div>
             </div>
@@ -159,7 +214,12 @@
         <div class="kpi-info">
           <span class="kpi-lbl">Total Delivery</span>
           <strong class="kpi-val">{{ dayDeliveryBookings.length }}</strong>
-          <small class="kpi-sub">Scheduled out on this date</small>
+          <small class="kpi-sub kpi-badges">
+            <span class="kb done"><i class="bi bi-check2"></i> {{ dayDeliveryDoneCount }} Done</span>
+            @if (dayDeliveryPendingCount > 0) {
+              <span class="kb pending">{{ dayDeliveryPendingCount }} Pending</span>
+            }
+          </small>
         </div>
       </div>
 
@@ -168,7 +228,12 @@
         <div class="kpi-info">
           <span class="kpi-lbl">Total Return</span>
           <strong class="kpi-val">{{ dayReturnBookings.length }}</strong>
-          <small class="kpi-sub">Due back on this date</small>
+          <small class="kpi-sub kpi-badges">
+            <span class="kb done"><i class="bi bi-check2"></i> {{ dayReturnDoneCount }} Done</span>
+            @if (dayReturnPendingCount > 0) {
+              <span class="kb pending">{{ dayReturnPendingCount }} Pending</span>
+            }
+          </small>
         </div>
       </div>
 
@@ -231,14 +296,31 @@
               </thead>
               <tbody>
                 @for (b of displayedDayBookings; track b.bookingID) {
-                  <tr>
+                  <tr
+                    [class.row-return-done]="isReturnDone(b)"
+                    [class.row-delivery-done]="isDeliveryDone(b) && !isReturnDone(b)"
+                    [class.row-pending-action]="canDeliver(b) || canReturn(b)">
                     <td>
                       <a [routerLink]="['/booking/bill-search']" [queryParams]="{ bill: b.bookingNo }" class="bill-link">
                         #{{ b.bookingNo }}
                       </a>
                     </td>
                     <td>
-                      <span class="act-badge" [class]="activityClass(b)">{{ activityLabel(b) }}</span>
+                      <div class="sched-stack">
+                        <span class="act-badge" [class]="activityClass(b)">{{ activityLabel(b) }}</span>
+                        <div class="progress-chips">
+                          @if (isDeliveryDone(b)) {
+                            <span class="prog-chip done"><i class="bi bi-check-circle-fill"></i> Delivery Done</span>
+                          } @else {
+                            <span class="prog-chip pending"><i class="bi bi-clock"></i> Delivery Due</span>
+                          }
+                          @if (isReturnDone(b)) {
+                            <span class="prog-chip ret-done"><i class="bi bi-check-circle-fill"></i> Return Done</span>
+                          } @else if (isDeliveryDone(b)) {
+                            <span class="prog-chip ret-pending"><i class="bi bi-arrow-return-left"></i> Return Pending</span>
+                          }
+                        </div>
+                      </div>
                     </td>
                     <td><strong>{{ b.customerName }}</strong></td>
                     <td>
@@ -255,20 +337,32 @@
                       </div>
                     </td>
                     <td>
-                      {{ b.deliveryDate | date:'dd-MM-yyyy' }}
-                      @if (b.deliverySession) {
-                        <span class="session-badge" [class.day]="b.deliverySession === 'Day'" [class.night]="b.deliverySession === 'Night'">
-                          {{ b.deliverySession }}
-                        </span>
-                      }
+                      <div class="date-cell-hl">
+                        <span>{{ b.deliveryDate | date:'dd-MM-yyyy' }}</span>
+                        @if (b.deliverySession) {
+                          <span class="session-badge" [class.day]="b.deliverySession === 'Day'" [class.night]="b.deliverySession === 'Night'">
+                            {{ b.deliverySession }}
+                          </span>
+                        }
+                        @if (isDeliveryDone(b)) {
+                          <span class="mini-done del"><i class="bi bi-check2"></i> Delivered</span>
+                        }
+                      </div>
                     </td>
                     <td>
-                      {{ b.returnDate | date:'dd-MM-yyyy' }}
-                      @if (b.returnSession) {
-                        <span class="session-badge" [class.day]="b.returnSession === 'Day'" [class.night]="b.returnSession === 'Night'">
-                          {{ b.returnSession }}
-                        </span>
-                      }
+                      <div class="date-cell-hl">
+                        <span>{{ b.returnDate | date:'dd-MM-yyyy' }}</span>
+                        @if (b.returnSession) {
+                          <span class="session-badge" [class.day]="b.returnSession === 'Day'" [class.night]="b.returnSession === 'Night'">
+                            {{ b.returnSession }}
+                          </span>
+                        }
+                        @if (isReturnDone(b)) {
+                          <span class="mini-done ret">
+                            <i class="bi bi-check2-all"></i> Returned{{ b.actualReturnDate ? ' ' + (b.actualReturnDate | date:'dd-MM') : '' }}
+                          </span>
+                        }
+                      </div>
                     </td>
                     <td class="text-end font-monospace fw-bold">{{ b.totalAmount | currency:'INR':'symbol':'1.0-0' }}</td>
                     <td class="text-end font-monospace" [class.text-danger]="b.remainingAmount > 0">{{ b.remainingAmount | currency:'INR':'symbol':'1.0-0' }}</td>
@@ -279,11 +373,12 @@
                           <button type="button" class="btn-act deliver" (click)="openDelivery(b)" title="Confirm Delivery">
                             <i class="bi bi-truck"></i> Delivery
                           </button>
-                        }
-                        @if (canReturn(b)) {
+                        } @else if (canReturn(b)) {
                           <button type="button" class="btn-act return" (click)="openReturn(b)" title="Confirm Return">
                             <i class="bi bi-arrow-return-left"></i> Return
                           </button>
+                        } @else if (isReturnDone(b)) {
+                          <span class="done-badge-pill"><i class="bi bi-check-circle-fill"></i> Completed</span>
                         }
                         <a [routerLink]="['/booking/bill-search']" [queryParams]="{ bill: b.bookingNo }" class="btn-act gold" title="Open Full Bill">
                           <i class="bi bi-receipt-cutoff"></i> Bill
@@ -305,13 +400,26 @@
           <!-- Mobile Cards -->
           <div class="mobile-only mobile-cards">
             @for (b of displayedDayBookings; track b.bookingID) {
-              <div class="m-bk-card">
+              <div class="m-bk-card" [class.m-done]="isReturnDone(b)" [class.m-del-done]="isDeliveryDone(b) && !isReturnDone(b)">
                 <div class="mb-top">
                   <div class="mb-left">
                     <a [routerLink]="['/booking/bill-search']" [queryParams]="{ bill: b.bookingNo }" class="bill-link">#{{ b.bookingNo }}</a>
                     <span class="act-badge" [class]="activityClass(b)">{{ activityLabel(b) }}</span>
                   </div>
                   <span class="status-badge" [class]="statusClass(b.bookingStatus)">{{ b.bookingStatus }}</span>
+                </div>
+
+                <div class="progress-chips mb-progress">
+                  @if (isDeliveryDone(b)) {
+                    <span class="prog-chip done"><i class="bi bi-check-circle-fill"></i> Delivery Done</span>
+                  } @else {
+                    <span class="prog-chip pending"><i class="bi bi-clock"></i> Delivery Pending</span>
+                  }
+                  @if (isReturnDone(b)) {
+                    <span class="prog-chip ret-done"><i class="bi bi-check-circle-fill"></i> Return Done</span>
+                  } @else if (isDeliveryDone(b)) {
+                    <span class="prog-chip ret-pending"><i class="bi bi-arrow-return-left"></i> Return Pending</span>
+                  }
                 </div>
 
                 <strong class="mb-cust">{{ b.customerName }}</strong>

@@ -49,9 +49,15 @@ export interface CalendarDayCell {
   inCurrentMonth: boolean;
   isToday: boolean;
   deliveryCount: number;
+  deliveryDoneCount: number;
+  deliveryPendingCount: number;
   returnCount: number;
+  returnDoneCount: number;
+  returnPendingCount: number;
   bookedCount: number;
   totalActivity: number;
+  hasPendingWork: boolean;
+  isAllDone: boolean;
 }
 
 @Component({
@@ -198,16 +204,24 @@ export class BookingCalendarComponent implements OnInit {
     const todayKey = this.toDateKey(new Date());
 
     const deliveryCounts = new Map<string, number>();
+    const deliveryDoneCounts = new Map<string, number>();
     const returnCounts = new Map<string, number>();
+    const returnDoneCounts = new Map<string, number>();
     const bookedCounts = new Map<string, number>();
 
     for (const b of this.allBookings) {
       if (String(b.bookingStatus).toLowerCase() === 'cancelled') continue;
       if (b.deliveryDate) {
         deliveryCounts.set(b.deliveryDate, (deliveryCounts.get(b.deliveryDate) ?? 0) + 1);
+        if (this.isDeliveryDone(b)) {
+          deliveryDoneCounts.set(b.deliveryDate, (deliveryDoneCounts.get(b.deliveryDate) ?? 0) + 1);
+        }
       }
       if (b.returnDate) {
         returnCounts.set(b.returnDate, (returnCounts.get(b.returnDate) ?? 0) + 1);
+        if (this.isReturnDone(b)) {
+          returnDoneCounts.set(b.returnDate, (returnDoneCounts.get(b.returnDate) ?? 0) + 1);
+        }
       }
       if (b.bookingDate) {
         bookedCounts.set(b.bookingDate, (bookedCounts.get(b.bookingDate) ?? 0) + 1);
@@ -219,8 +233,13 @@ export class BookingCalendarComponent implements OnInit {
       const d = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + i);
       const key = this.toDateKey(d);
       const del = deliveryCounts.get(key) ?? 0;
+      const delDone = deliveryDoneCounts.get(key) ?? 0;
+      const delPending = Math.max(0, del - delDone);
       const ret = returnCounts.get(key) ?? 0;
+      const retDone = returnDoneCounts.get(key) ?? 0;
+      const retPending = Math.max(0, ret - retDone);
       const bkd = bookedCounts.get(key) ?? 0;
+      const hasOps = del > 0 || ret > 0;
       cells.push({
         dateKey: key,
         dateObj: d,
@@ -230,9 +249,15 @@ export class BookingCalendarComponent implements OnInit {
         inCurrentMonth: d.getMonth() === this.currentMonth,
         isToday: key === todayKey,
         deliveryCount: del,
+        deliveryDoneCount: delDone,
+        deliveryPendingCount: delPending,
         returnCount: ret,
+        returnDoneCount: retDone,
+        returnPendingCount: retPending,
         bookedCount: bkd,
-        totalActivity: del + ret + bkd
+        totalActivity: del + ret + bkd,
+        hasPendingWork: hasOps && (delPending > 0 || retPending > 0),
+        isAllDone: hasOps && delPending === 0 && retPending === 0
       });
     }
     return cells;
@@ -247,8 +272,16 @@ export class BookingCalendarComponent implements OnInit {
     return this.calendarCells.filter(c => c.inCurrentMonth).reduce((s, c) => s + c.deliveryCount, 0);
   }
 
+  get monthDeliveriesDone(): number {
+    return this.calendarCells.filter(c => c.inCurrentMonth).reduce((s, c) => s + c.deliveryDoneCount, 0);
+  }
+
   get monthTotalReturns(): number {
     return this.calendarCells.filter(c => c.inCurrentMonth).reduce((s, c) => s + c.returnCount, 0);
+  }
+
+  get monthReturnsDone(): number {
+    return this.calendarCells.filter(c => c.inCurrentMonth).reduce((s, c) => s + c.returnDoneCount, 0);
   }
 
   get monthActiveDays(): number {
@@ -386,6 +419,32 @@ export class BookingCalendarComponent implements OnInit {
     if (x === 'late returned') return 'late';
     if (x === 'cancelled') return 'cancelled';
     return 'booked';
+  }
+
+  get dayDeliveryDoneCount(): number {
+    return this.dayDeliveryBookings.filter(b => this.isDeliveryDone(b)).length;
+  }
+
+  get dayDeliveryPendingCount(): number {
+    return Math.max(0, this.dayDeliveryBookings.length - this.dayDeliveryDoneCount);
+  }
+
+  get dayReturnDoneCount(): number {
+    return this.dayReturnBookings.filter(b => this.isReturnDone(b)).length;
+  }
+
+  get dayReturnPendingCount(): number {
+    return Math.max(0, this.dayReturnBookings.length - this.dayReturnDoneCount);
+  }
+
+  isDeliveryDone(b: CalendarBookingItem): boolean {
+    const s = String(b.bookingStatus || '').toLowerCase();
+    return s === 'delivered' || s === 'returned' || s === 'late returned' || s === 'late' || !!b.actualReturnDate;
+  }
+
+  isReturnDone(b: CalendarBookingItem): boolean {
+    const s = String(b.bookingStatus || '').toLowerCase();
+    return s === 'returned' || s === 'late returned' || !!b.actualReturnDate;
   }
 
   canDeliver(b: CalendarBookingItem): boolean {
